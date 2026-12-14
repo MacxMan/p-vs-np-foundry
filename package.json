@@ -1,0 +1,30 @@
+{
+  "name": "p-vs-np-foundry",
+  "version": "1.0.0",
+  "description": "Zero-dependency 92-campaign deterministic P vs NP Tight Neither closure, 4-face Tseitin-Symplectic polytope H_PNP, and zero-axiom Lean 4 core.",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test util_pnp_core.test.mjs && node verify_runner.mjs",
+    "verify": "node verify_runner.mjs",
+    "test:unit": "node --test util_pnp_core.test.mjs",
+    "closure": "node campaign_92_cycle23_stratum4_tight_neither_and_4way_citadel_closure.mjs",
+    "bridging": "node campaign_91_cycle22_bridging_classification_causal_cone_and_sauce_reuse_collapse.mjs"
+  },
+  "keywords": [
+    "p-vs-np",
+    "computational-complexity",
+    "circuit-complexity",
+    "formula-complexity",
+    "multiplicative-complexity",
+    "sharp-sat",
+    "dickson-arf",
+    "symplectic-pencils",
+    "proof-complexity",
+    "lean4"
+  ],
+  "author": "macxman",
+  "license": "MIT"
+}
