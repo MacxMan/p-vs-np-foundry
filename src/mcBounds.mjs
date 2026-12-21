@@ -4,7 +4,7 @@
  * inductive lower bound MC_PH+(f), and complete 65,536/65,536 4-variable MC dichotomy.
  */
 
-import { maxBitIdxBig, pop32 } from './bits.mjs';
+import { makeRng, maxBitIdxBig, pop32 } from './bits.mjs';
 
 export function anfOf(tt, n) {
   const a = Uint8Array.from(tt);
@@ -157,13 +157,21 @@ export function restrictHyperplane(tt, n, mask, rhs) {
   return out;
 }
 
+export function cubicMcLowerBound(anf, n) {
+  const ci = cubicInvariants(anf, n);
+  if (ci.flattenRank >= 8) return 5;
+  if (ci.flattenRank >= 6) return 4;
+  if (ci.flattenRank >= 4 || ci.maxHalfRank >= 2) return 3;
+  return 2;
+}
+
 export function mcPhPlusExact(tt, n, maxDepth = 4, memo = new Map()) {
   const { a, deg } = anfOf(tt, n);
   if (deg <= 1) return 0;
   if (deg === 2) return quadSympRankFromAnf(a, n);
   let baseLb = deg - 1;
-  if (deg === 3 && cubicInvariants(a, n).mcAtLeast3) {
-    baseLb = 3;
+  if (deg === 3) {
+    baseLb = Math.max(baseLb, cubicMcLowerBound(a, n));
   }
   if (maxDepth <= 0) return baseLb;
 
@@ -355,71 +363,190 @@ export function buildFourVarMcDichotomy() {
 }
 
 /**
- * Unconditional 1-step (MC >= 4) and 2-step (MC >= 5) parallel-hyperplane proof
+ * Unconditional 0-step (MC >= 5) and 1-step (MC >= 6) exterior-algebra flattening proof
  * for DET_3(F2) over ALL arbitrary fan-out B_2 DAGs.
+ *
+ * Uses the proved cubic flattening bound: for m in {2, 3, 4}, deg(f) = 3 and MC(f) <= m
+ * imply flattenRank(f_3) <= 2m - 1.
  */
 export function proveDet3McLowerBound(det3TT) {
-  const baseLb = (tt, n) => {
-    const { a, deg } = anfOf(tt, n);
-    if (deg <= 1) return 0;
-    if (deg === 2) return quadSympRankFromAnf(a, n);
-    if (deg === 3) return cubicInvariants(a, n).mcAtLeast3 ? 3 : 2;
-    return deg - 1;
-  };
-
   const det3Anf = anfOf(det3TT, 9);
   const rootInv = cubicInvariants(det3Anf.a, 9);
+  const rootMcLb = cubicMcLowerBound(det3Anf.a, 9);
 
   let bothSidesGe3 = 0;
+  let bothSidesFlatGe8 = 0;
+  let minFlat8 = 99;
   let minPairMax1 = 99;
-  let oneSideGe4 = 0;
-  let neitherGe4 = 0;
-  let minPairMax2 = 99;
 
   for (let m1 = 1; m1 < 512; m1++) {
     const tt8_0 = restrictHyperplane(det3TT, 9, m1, 0);
     const tt8_1 = restrictHyperplane(det3TT, 9, m1, 1);
-    const b0 = baseLb(tt8_0, 8);
-    const b1 = baseLb(tt8_1, 8);
-    if (b0 >= 3 && b1 >= 3) bothSidesGe3++;
-    const mx1 = b0 > b1 ? b0 : b1;
-    if (mx1 < minPairMax1) minPairMax1 = mx1;
+    const a0 = anfOf(tt8_0, 8);
+    const a1 = anfOf(tt8_1, 8);
+    const c0 = cubicInvariants(a0.a, 8);
+    const c1 = cubicInvariants(a1.a, 8);
+    if (c0.flattenRank < minFlat8) minFlat8 = c0.flattenRank;
+    if (c1.flattenRank < minFlat8) minFlat8 = c1.flattenRank;
+    if (c0.flattenRank >= 8 && c1.flattenRank >= 8) bothSidesFlatGe8++;
+    if (c0.mcAtLeast3 && c1.mcAtLeast3) bothSidesGe3++;
 
-    // 2-step bound: max(lb1Step(tt8_0), lb1Step(tt8_1))
-    let pairMax2 = 0;
-    for (const [tt8, b8] of [
-      [tt8_0, b0],
-      [tt8_1, b1],
-    ]) {
-      let best8 = 99;
-      for (let m2 = 1; m2 < 256; m2++) {
-        const v0 = baseLb(restrictHyperplane(tt8, 8, m2, 0), 7);
-        if (v0 >= best8) continue;
-        const v1 = baseLb(restrictHyperplane(tt8, 8, m2, 1), 7);
-        const mx = v0 > v1 ? v0 : v1;
-        if (mx < best8) best8 = mx;
-        if (best8 <= 2) break;
-      }
-      const lb8 = Math.max(b8, 1 + best8);
-      if (lb8 > pairMax2) pairMax2 = lb8;
-    }
-    if (pairMax2 < minPairMax2) minPairMax2 = pairMax2;
-    if (pairMax2 >= 4) oneSideGe4++;
-    else neitherGe4++;
+    const lb0 = cubicMcLowerBound(a0.a, 8);
+    const lb1 = cubicMcLowerBound(a1.a, 8);
+    const mx1 = lb0 > lb1 ? lb0 : lb1;
+    if (mx1 < minPairMax1) minPairMax1 = mx1;
   }
 
   return {
     deg: det3Anf.deg,
     rootInv,
+    rootMcLb,
     hyperplanesTested: 511,
-    oneStep: {
-      bothSidesGe3,
-      unconditionalMcLowerBound: 1 + minPairMax1,
-    },
-    twoStep: {
-      oneSideGe4,
-      neitherGe4,
-      unconditionalMcLowerBound: 1 + minPairMax2,
-    },
+    minFlat8,
+    bothSidesGe3,
+    bothSidesFlatGe8,
+    unconditionalMcLowerBound: Math.max(rootMcLb, 1 + minPairMax1),
+  };
+}
+
+/**
+ * Exact Lefschetz wedge-kernel dimension in Lambda^2(F_2^6) -> Lambda^4(F_2^6)
+ * for a symplectic 2-form P of given even rank in {2, 4, 6}.
+ */
+export function exteriorWedgeKernelDim6(rank) {
+  const pairs = [];
+  for (let i = 0; i < 6; i++) {
+    for (let j = i + 1; j < 6; j++) pairs.push((1 << i) | (1 << j));
+  }
+  const qIdx = new Map();
+  let qc = 0;
+  for (let m = 0; m < 64; m++) {
+    if (pop32(m) === 4) qIdx.set(m, qc++);
+  }
+  const pTerms = [];
+  for (let t = 0; t < rank >> 1; t++) pTerms.push((1 << (2 * t)) | (1 << (2 * t + 1)));
+
+  const cols = pairs.map((q) => {
+    let vec = 0;
+    for (const p of pTerms) {
+      if ((p & q) === 0) vec ^= 1 << qIdx.get(p | q);
+    }
+    return vec;
+  });
+  const basis = [];
+  for (let r of cols) {
+    for (const b of basis) {
+      const x = r ^ b;
+      if (x < r) r = x;
+    }
+    if (r) {
+      basis.push(r);
+      basis.sort((a, b) => b - a);
+    }
+  }
+  return { rank, domainDim: 15, wedgeRank: basis.length, kerDim: 15 - basis.length };
+}
+
+/**
+ * Deterministic adversarial stress test of flattenRank(f_3) <= 2m - 1 for m in {3, 4}
+ * plus sharp tightness witnesses (MC=3 flat=5 and MC=4 flat=7).
+ */
+export function verifyCubicFlatteningAdversarial() {
+  const rng = makeRng(20260606);
+  const randLin = (len) => {
+    let k = 0;
+    for (let i = 0; i < len; i++) if (rng() & 1) k |= 1 << i;
+    return [k, rng() & 1];
+  };
+  const evalSmall = (n, gates, out) => {
+    const N = 1 << n;
+    const tt = new Uint8Array(N);
+    for (let x = 0; x < N; x++) {
+      let st = x;
+      for (let g = 0; g < gates.length; g++) {
+        const [lm, lc, rm, rc] = gates[g];
+        if ((pop32(lm & st) ^ lc) & (pop32(rm & st) ^ rc) & 1) st |= 1 << (n + g);
+      }
+      tt[x] = (pop32(out[0] & st) ^ out[1]) & 1;
+    }
+    return tt;
+  };
+
+  let m3Deg3 = 0;
+  let m3MaxFlat = 0;
+  let m3Viol5 = 0;
+  for (let pat = 0; pat < 64; pat++) {
+    const a = (pat >> 0) & 1;
+    const b = (pat >> 1) & 1;
+    const c1 = (pat >> 2) & 1;
+    const c2 = (pat >> 3) & 1;
+    const d1 = (pat >> 4) & 1;
+    const d2 = (pat >> 5) & 1;
+    const n = 7;
+    for (let t = 0; t < 40; t++) {
+      const L = Array.from({ length: 6 }, () => randLin(n));
+      const gates = [
+        [L[0][0], L[0][1], L[1][0], L[1][1]],
+        [L[2][0] | (a << n), L[2][1], L[3][0] | (b << n), L[3][1]],
+        [
+          L[4][0] | (c1 << n) | (c2 << (n + 1)),
+          L[4][1],
+          L[5][0] | (d1 << n) | (d2 << (n + 1)),
+          L[5][1],
+        ],
+      ];
+      const out = [((rng() & 7) << n) | (1 << (n + 2)), 0];
+      const { a: anf, deg } = anfOf(evalSmall(n, gates, out), n);
+      if (deg === 3) {
+        m3Deg3++;
+        const fr = cubicInvariants(anf, n).flattenRank;
+        if (fr > m3MaxFlat) m3MaxFlat = fr;
+        if (fr > 5) m3Viol5++;
+      }
+    }
+  }
+
+  let m4Deg3 = 0;
+  let m4MaxFlat = 0;
+  let m4Viol7 = 0;
+  for (let t = 0; t < 2000; t++) {
+    const n = 8;
+    const L = Array.from({ length: 8 }, () => randLin(n));
+    const gates = [
+      [L[0][0], L[0][1], L[1][0], L[1][1]],
+      [L[2][0], L[2][1], L[3][0], L[3][1]],
+      [L[4][0], L[4][1], L[5][0], L[5][1]],
+      [L[6][0] | (((rng() & 6) | 1) << n), L[6][1], L[7][0], L[7][1]],
+    ];
+    const out = [((rng() & 15) << n) | (1 << (n + 3)), 0];
+    const { a: anf, deg } = anfOf(evalSmall(n, gates, out), n);
+    if (deg === 3) {
+      m4Deg3++;
+      const fr = cubicInvariants(anf, n).flattenRank;
+      if (fr > m4MaxFlat) m4MaxFlat = fr;
+      if (fr > 7) m4Viol7++;
+    }
+  }
+
+  // Tight witness for m = 3: x0*(x1*x2 + x3*x4) (flattenRank = 5)
+  const w3TT = new Uint8Array(32);
+  for (let x = 0; x < 32; x++) {
+    const b = (i) => (x >> i) & 1;
+    w3TT[x] = b(0) & ((b(1) & b(2)) ^ (b(3) & b(4)));
+  }
+  const w3Flat = cubicInvariants(anfOf(w3TT, 5).a, 5).flattenRank;
+
+  // Tight witness for m = 4: x0*(x1*x2 + x3*x4 + x5*x6) (flattenRank = 7)
+  const w4TT = new Uint8Array(128);
+  for (let x = 0; x < 128; x++) {
+    const b = (i) => (x >> i) & 1;
+    w4TT[x] = b(0) & ((b(1) & b(2)) ^ (b(3) & b(4)) ^ (b(5) & b(6)));
+  }
+  const w4Flat = cubicInvariants(anfOf(w4TT, 7).a, 7).flattenRank;
+
+  return {
+    m3: { deg3Checked: m3Deg3, maxFlat: m3MaxFlat, violations: m3Viol5, tightWitnessFlat: w3Flat },
+    m4: { deg3Checked: m4Deg3, maxFlat: m4MaxFlat, violations: m4Viol7, tightWitnessFlat: w4Flat },
+    ok: m3Viol5 === 0 && m4Viol7 === 0 && w3Flat === 5 && w4Flat === 7,
   };
 }

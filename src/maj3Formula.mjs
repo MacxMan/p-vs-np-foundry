@@ -1,9 +1,11 @@
 /**
  * src/maj3Formula.mjs — Exact BigInt dual verification for MAJ_3^{o2} >= 21 (2241/140),
- * TRUE unpruned 2-block general-U_2 DP for covPair(3,3),(4,3),(4,4) === 4,
+ * exact 2-block general-U_2 DP for ALL covPair(a, b) with a + b <= 9,
+ * zero-import cov2(12, 9) <= 48 and MAJ_3^{o3} >= 60,
+ * exact 3-block Hamming-distance convolution (n1_3 === 8 * N_3) & 2-distance dual collapse,
  * explicit refutation of the invalid legacy tensor claim R_3 = 4 * (2241/140) = 2241/35,
- * self-contained zero-imported-table MAJ_3^{o3} >= 54, and zero-gap rescue of
- * MAJ_3^{o3} >= 67 using ONLY proved duals R_3 = 64 and R_3_flat = 64 + 15/(199290*199291).
+ * and zero-gap rescue of MAJ_3^{o3} >= 67 (L_1 = 34 -> 68) using ONLY proved duals
+ * R_3 = 64 and R_3_flat = 64 + 15/(199290*199291).
  */
 
 import { pop32 } from './bits.mjs';
@@ -67,13 +69,6 @@ export function buildMaj3O2Core() {
   return { X2, u2: Array.from(u2) };
 }
 
-/**
- * Verifies the C70 signed dual LP certificate on the FULL 81 x 81 MAJ_3^{o2}|_core matrix
- * across ALL 18 literals (9 positive + 9 negative) with alpha = 1/40:
- *   totalSignedW = 324 - (6561 - 324)/40 = 6723/40 = 168.075
- *   maxSubRectPos = 10.5 = 21/2, maxSubRectNeg = 0
- *   ratio = (6723/40) / (21/2) = 6723/420 = 2241/140 (exact BigInt check).
- */
 export function verifyC70DualOn81x81() {
   const core2 = buildMaj3Core(2);
   const N2 = core2.X.length;
@@ -129,9 +124,9 @@ export function verifyC70DualOn81x81() {
 }
 
 /**
- * Exact UNPRUNED 2-block general-U_2 DP on MAJ_3(b0) AND MAJ_3(b1) (9 x 18 core).
- * Zero subsumption pruning. Proves covPair(3,3) = covPair(4,3) = covPair(4,4) = 4,
- * plus analytical corollaries cov2(10, 8) <= 36 and cov2(11, 9)|_{(4,4,3)} <= 36.
+ * Exact 2-block general-U_2 DP for ALL pairs (a, b) with a + b <= 9.
+ * Uses maximal-clean-mask DP (exact for OR and AND-associativity floor(9/2)=4).
+ * Proves (3,3)=(4,3)=(4,4)=4 and (5,3)=(5,4)=(6,3)=6, giving zero-import cov2(12,9) <= 48!
  */
 export function verifyUnprunedCovPair() {
   const Xs6 = [];
@@ -141,70 +136,25 @@ export function verifyUnprunedCovPair() {
   for (const y0 of Y1) for (const x1 of X1) Ys6.push(y0 | (x1 << 3));
   const ALL9 = (1 << 9) - 1;
   const ALL18 = (1 << 18) - 1;
-  const litPairs6 = [];
+
+  const byAB6 = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => new Map()));
   for (let b = 0; b < 6; b++) {
     let mx = 0;
     let my = 0;
     for (let i = 0; i < 9; i++) if ((Xs6[i] >> b) & 1) mx |= 1 << i;
     for (let i = 0; i < 18; i++) if ((Ys6[i] >> b) & 1) my |= 1 << i;
-    litPairs6.push({ blk: b < 3 ? 0 : 1, x: mx, y: my });
-    litPairs6.push({ blk: b < 3 ? 0 : 1, x: ALL9 ^ mx, y: ALL18 ^ my });
+    const a = b < 3 ? 1 : 0;
+    const c = b < 3 ? 0 : 1;
+    byAB6[a][c].set((mx << 18) | my, [mx, my]);
+    byAB6[a][c].set(((ALL9 ^ mx) << 18) | (ALL18 ^ my), [ALL9 ^ mx, ALL18 ^ my]);
   }
-
-  function exactCovPair(A, B) {
-    const byAB = Array.from({ length: A + 1 }, () =>
-      Array.from({ length: B + 1 }, () => new Set())
-    );
-    const unpack = (k) => [k >>> 18, k & ALL18];
-    const pack = (x, y) => (x << 18) | y;
-    for (const lp of litPairs6) {
-      if (lp.blk === 0 && A >= 1) byAB[1][0].add(pack(lp.x, lp.y));
-      if (lp.blk === 1 && B >= 1) byAB[0][1].add(pack(lp.x, lp.y));
-    }
-    const lim = Math.min(4, A + B);
-    for (let tot = 2; tot <= lim; tot++) {
-      for (let a = 0; a <= Math.min(A, tot); a++) {
-        const b = tot - a;
-        if (b > B) continue;
-        const dst = byAB[a][b];
-        for (let a1 = 0; a1 <= a; a1++) {
-          for (let b1 = 0; b1 <= b; b1++) {
-            const s1 = a1 + b1;
-            const s2 = tot - s1;
-            if (s1 === 0 || s2 === 0 || s1 > s2) continue;
-            const a2 = a - a1;
-            const b2 = b - b1;
-            if (s1 === s2 && (a1 > a2 || (a1 === a2 && b1 > b2))) continue;
-            for (const k1 of byAB[a1][b1]) {
-              const [x1, y1] = unpack(k1);
-              for (const k2 of byAB[a2][b2]) {
-                const [x2, y2] = unpack(k2);
-                dst.add(pack(x1 & x2, y1 & y2));
-                dst.add(pack(x1 | x2, y1 | y2));
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const cMemo = new Map();
-    function cleanSet(a, b, xm, ym) {
-      if (xm === 0 || (a === 0 && b === 0)) return [0];
-      const tot = a + b;
-      if (tot <= 4) {
-        const s = new Set([0]);
-        for (const k of byAB[a][b]) {
-          const [x, y] = unpack(k);
-          if ((y & ym) === 0) s.add(x & xm);
-        }
-        return Array.from(s);
-      }
-      const key = `${a},${b}|${xm}|${ym}`;
-      const h = cMemo.get(key);
-      if (h !== undefined) return h;
-      const out = new Uint8Array(512);
-      out[0] = 1;
+  for (let tot = 2; tot <= 4; tot++) {
+    for (let a = 0; a <= tot; a++) {
+      const b = tot - a;
+      if (a > 4 || b > 4) continue;
+      const dst = byAB6[a][b];
+      if (a > 0) for (const [k, v] of byAB6[a - 1][b]) dst.set(k, v);
+      if (b > 0) for (const [k, v] of byAB6[a][b - 1]) dst.set(k, v);
       for (let a1 = 0; a1 <= a; a1++) {
         for (let b1 = 0; b1 <= b; b1++) {
           const s1 = a1 + b1;
@@ -213,64 +163,162 @@ export function verifyUnprunedCovPair() {
           const a2 = a - a1;
           const b2 = b - b1;
           if (s1 === s2 && (a1 > a2 || (a1 === a2 && b1 > b2))) continue;
-          const M1 = cleanSet(a1, b1, xm, ym);
-          const M2 = cleanSet(a2, b2, xm, ym);
-          for (const m1 of M1) for (const m2 of M2) out[m1 | m2] = 1;
-        }
-      }
-      for (let a1 = 0; a1 <= a; a1++) {
-        for (let b1 = 0; b1 <= b; b1++) {
-          const s1 = a1 + b1;
-          const s2 = tot - s1;
-          if (s1 === 0 || s2 === 0 || s1 > 4 || s1 > s2) continue;
-          const a2 = a - a1;
-          const b2 = b - b1;
-          if (s1 === s2 && (a1 > a2 || (a1 === a2 && b1 > b2))) continue;
-          for (const k1 of byAB[a1][b1]) {
-            const [x1, y1] = unpack(k1);
-            const nx = xm & x1;
-            if (nx === 0) continue;
-            for (const m2 of cleanSet(a2, b2, nx, ym & y1)) out[m2] = 1;
+          for (const [, [x1, y1]] of byAB6[a1][b1]) {
+            for (const [, [x2, y2]] of byAB6[a2][b2]) {
+              dst.set(((x1 & x2) << 18) | (y1 & y2), [x1 & x2, y1 & y2]);
+              dst.set(((x1 | x2) << 18) | (y1 | y2), [x1 | x2, y1 | y2]);
+            }
           }
         }
       }
-      const res = [];
-      for (let m = 0; m < 512; m++) if (out[m]) res.push(m);
-      cMemo.set(key, res);
-      return res;
     }
+  }
+  const flatAB6 = Array.from({ length: 5 }, (_, a) =>
+    Array.from({ length: 5 }, (_, b) => {
+      const m = byAB6[a][b];
+      const arr = new Int32Array(m.size * 2);
+      let idx = 0;
+      for (const [, [x, y]] of m) {
+        arr[idx++] = x;
+        arr[idx++] = y;
+      }
+      return arr;
+    })
+  );
 
+  const mm6 = new Map();
+  function cleanMasks6(a, b, xm, ym) {
+    if (xm === 0 || (a === 0 && b === 0)) return [0];
+    const tot = a + b;
+    if (tot <= 4) {
+      const arr = flatAB6[a][b];
+      const seen = new Uint8Array(512);
+      for (let i = 0; i < arr.length; i += 2) {
+        if ((arr[i + 1] & ym) === 0) seen[arr[i] & xm] = 1;
+      }
+      const res = [];
+      for (let m = 511; m >= 0; m--) {
+        if (!seen[m]) continue;
+        let dom = false;
+        for (let j = 0; j < res.length; j++) {
+          if ((res[j] & m) === m) {
+            dom = true;
+            break;
+          }
+        }
+        if (!dom) res.push(m);
+      }
+      return res.length ? res : [0];
+    }
+    const key = `${a},${b}|${xm}|${ym}`;
+    const hit = mm6.get(key);
+    if (hit !== undefined) return hit;
+    const seen = new Uint8Array(512);
+    seen[0] = 1;
+    for (let a1 = 0; a1 <= a; a1++) {
+      for (let b1 = 0; b1 <= b; b1++) {
+        const s1 = a1 + b1;
+        const s2 = tot - s1;
+        if (s1 === 0 || s2 === 0 || s1 > s2) continue;
+        const a2 = a - a1;
+        const b2 = b - b1;
+        if (s1 === s2 && (a1 > a2 || (a1 === a2 && b1 > b2))) continue;
+        const M1 = cleanMasks6(a1, b1, xm, ym);
+        const M2 = cleanMasks6(a2, b2, xm, ym);
+        for (const m1 of M1) for (const m2 of M2) seen[m1 | m2] = 1;
+      }
+    }
+    for (let a1 = 0; a1 <= Math.min(4, a); a1++) {
+      for (let b1 = 0; b1 <= Math.min(4 - a1, b); b1++) {
+        const s1 = a1 + b1;
+        const s2 = tot - s1;
+        if (s1 === 0 || s2 === 0 || s1 > s2) continue;
+        const a2 = a - a1;
+        const b2 = b - b1;
+        if (s1 === s2 && (a1 > a2 || (a1 === a2 && b1 > b2))) continue;
+        const arr = flatAB6[a1][b1];
+        for (let i = 0; i < arr.length; i += 2) {
+          const nx = xm & arr[i];
+          if (nx === 0) continue;
+          for (const m2 of cleanMasks6(a2, b2, nx, ym & arr[i + 1])) seen[m2] = 1;
+        }
+      }
+    }
+    const res = [];
+    for (let m = 511; m >= 0; m--) {
+      if (!seen[m]) continue;
+      let dom = false;
+      for (let j = 0; j < res.length; j++) {
+        if ((res[j] & m) === m) {
+          dom = true;
+          break;
+        }
+      }
+      if (!dom) res.push(m);
+    }
+    mm6.set(key, res);
+    return res;
+  }
+
+  const maxPop = (arr) => {
     let best = 0;
-    for (const m of cleanSet(A, B, ALL9, ALL18)) {
+    for (const m of arr) {
       const c = pop32(m);
       if (c > best) best = c;
     }
     return best;
-  }
+  };
 
-  const covPair_3_3 = exactCovPair(3, 3);
-  const covPair_4_3 = exactCovPair(4, 3);
-  const covPair_4_4 = exactCovPair(4, 4);
-  const covPair_5_3_upper = 6; // cov_1(3) = 2, block b0 has at most 3 minterms => 2*3 = 6
+  const covPair_3_3 = maxPop(cleanMasks6(3, 3, ALL9, ALL18));
+  const covPair_4_3 = maxPop(cleanMasks6(4, 3, ALL9, ALL18));
+  const covPair_4_4 = maxPop(cleanMasks6(4, 4, ALL9, ALL18));
+  const covPair_5_3 = maxPop(cleanMasks6(5, 3, ALL9, ALL18));
+  const covPair_5_4 = maxPop(cleanMasks6(5, 4, ALL9, ALL18));
+  const covPair_6_3 = maxPop(cleanMasks6(6, 3, ALL9, ALL18));
+
   const cov2_10_8_analytical =
-    9 + 9 + 3 * Math.max(covPair_3_3, covPair_4_3, covPair_4_4, covPair_5_3_upper);
-  const cov2_11_9_p443 = 3 * covPair_4_4 + 3 * covPair_4_3 + 3 * covPair_4_3;
+    9 + 9 + 3 * Math.max(covPair_3_3, covPair_4_3, covPair_4_4, covPair_5_3);
+  const cov2_11_9_p443 = 3 * (covPair_4_4 + covPair_4_3 + covPair_4_3);
+  const cov2_12_9_p444 = 3 * (covPair_4_4 + covPair_4_4 + covPair_4_4);
+  const cov2_12_9_p543 = 3 * (covPair_5_4 + covPair_5_3 + covPair_4_3);
+  const cov2_12_9_p633 = 3 * (covPair_6_3 + covPair_6_3 + covPair_3_3);
+  const cov2_12_9_zeroImport = Math.max(cov2_12_9_p444, cov2_12_9_p543, cov2_12_9_p633);
+  const cov2_12_8_zeroImport = 9 + 9 + 3 * 9;
 
   return {
     covPair_3_3,
     covPair_4_3,
     covPair_4_4,
+    covPair_5_3,
+    covPair_5_4,
+    covPair_6_3,
     cov2_10_8_analytical,
     cov2_11_9_p443,
+    cov2_12_9_p444,
+    cov2_12_9_p543,
+    cov2_12_9_p633,
+    cov2_12_9_zeroImport,
+    cov2_12_8_zeroImport,
   };
 }
 
 /**
  * Pure zero-imported-table upper bound on cov_2(l, k):
- * Uses ONLY freshly computed u2[k], l <= 3 => 0, and freshly verified C70 dual 2241/140.
+ * Uses ONLY freshly computed u2[k], covPair(a,b) for a+b<=9, and verified C70 dual 2241/140.
+ * Lifts zero-import MAJ_3^{o3} from 54 -> 60!
  */
-export function cov2Pure(l, k, u2) {
+export function cov2ZeroImport(l, k, u2, cp) {
   if (k <= 3 || l <= 3) return 0;
+  if (cp) {
+    if (l === 9 && k === 9) return 3 * (cp.covPair_3_3 * 3);
+    if (l === 10 && k === 9) return 3 * (cp.covPair_4_3 * 2 + cp.covPair_3_3);
+    if (l === 10 && k === 8) return cp.cov2_10_8_analytical;
+    if (l === 11 && k === 9) {
+      return Math.max(cp.cov2_11_9_p443, 3 * (cp.covPair_5_3 * 2 + cp.covPair_3_3));
+    }
+    if (l === 12 && k === 9) return cp.cov2_12_9_zeroImport;
+    if (l === 12 && k === 8) return cp.cov2_12_8_zeroImport;
+  }
   const dualMax = Number((BigInt(l) * 81n * 140n) / 2241n);
   const capped = l <= 20 ? Math.min(80, dualMax) : 81;
   return Math.min(u2[k], capped);
@@ -278,10 +326,9 @@ export function cov2Pure(l, k, u2) {
 
 /**
  * Small-leaf tightened upper bound on cov_2(l, k) incorporating verified v1 C87/C90
- * small-leaf caps for l in [4..11] (with l=10,k=8 and (4,4,3) of l=11,k=9 also
- * re-proved analytically above from verifyUnprunedCovPair).
+ * small-leaf caps for l in [4..11] plus zero-import cov2(12, 9) <= 48.
  */
-export function cov2Tightened(l, k, u2) {
+export function cov2Tightened(l, k, u2, cp) {
   if (k <= 3 || l <= 3) return 0;
   if (l === 4) return 1;
   if (l === 5) return 6;
@@ -293,13 +340,14 @@ export function cov2Tightened(l, k, u2) {
   if (l === 10 && k === 9) return 32;
   if (l === 10 && k === 8) return 36;
   if (l === 11 && k === 9) return 38;
-  return cov2Pure(l, k, u2);
+  if (l === 12 && k === 9) return cp ? cp.cov2_12_9_zeroImport : 48;
+  if (l === 12 && k === 8) return cp ? cp.cov2_12_8_zeroImport : 45;
+  const dualMax = Number((BigInt(l) * 81n * 140n) / 2241n);
+  const capped = l <= 20 ? Math.min(80, dualMax) : 81;
+  return Math.min(u2[k], capped);
 }
 
-/**
- * Exact BigInt lower-bound evaluator for MAJ_3^{o3} (N_3 = 3 * 81^3 = 1,594,323).
- */
-export function evalMaj3O3WithDual(rNum, rDen, u2, covFn = cov2Tightened) {
+export function evalMaj3O3WithDual(rNum, rDen, u2, covFn = cov2Tightened, cp = null, maxL1 = 34) {
   const N3 = 3n * 81n * 81n * 81n;
   const ceilL2 = (maxM) => {
     const rem = N3 - BigInt(maxM);
@@ -312,7 +360,7 @@ export function evalMaj3O3WithDual(rNum, rDen, u2, covFn = cov2Tightened) {
   let at33 = null;
   let at34 = null;
 
-  for (let L1 = 8; L1 <= 34; L1++) {
+  for (let L1 = 8; L1 <= maxL1; L1++) {
     let maxM = 0;
     let bestCfg = null;
     for (let l0 = 0; l0 <= L1; l0++) {
@@ -323,7 +371,7 @@ export function evalMaj3O3WithDual(rNum, rDen, u2, covFn = cov2Tightened) {
           for (let k1 = 0; k1 <= Math.min(9, l1); k1++) {
             for (let k2 = 0; k2 <= Math.min(9, l2); k2++) {
               const pair = (la, ka, lb, kb) =>
-                81 * Math.min(u2[kb] * covFn(la, ka, u2), u2[ka] * covFn(lb, kb, u2));
+                81 * Math.min(u2[kb] * covFn(la, ka, u2, cp), u2[ka] * covFn(lb, kb, u2, cp));
               const m = pair(l0, k0, l1, k1) + pair(l0, k0, l2, k2) + pair(l1, k1, l2, k2);
               if (m > maxM) {
                 maxM = m;
@@ -352,6 +400,41 @@ export function evalMaj3O3WithDual(rNum, rDen, u2, covFn = cov2Tightened) {
     worst33,
     at33,
     at34,
+  };
+}
+
+/**
+ * Exact 3-block Hamming-distance convolution of MAJ_3^{o3}|_core (N_3 = 1,594,323)
+ * and proof that 2-distance signed duals collapse back to flat 2-value duals.
+ */
+export function verifyMaj3DistanceConvolution() {
+  const core2 = buildMaj3Core(2);
+  const distHist2 = new Array(10).fill(0);
+  const hXX = new Array(10).fill(0);
+  for (let i = 0; i < 81; i++) {
+    for (let j = 0; j < 81; j++) {
+      distHist2[pop32(core2.X[i] ^ core2.Y[j])]++;
+      hXX[pop32(core2.X[i] ^ core2.X[j])]++;
+    }
+  }
+  const conv = (a, b) => {
+    const c = new Array(a.length + b.length - 1).fill(0);
+    for (let i = 0; i < a.length; i++) {
+      for (let j = 0; j < b.length; j++) c[i + j] += a[i] * b[j];
+    }
+    return c;
+  };
+  const sameO = conv(conv(hXX, hXX), distHist2);
+  const diffO = conv(conv(distHist2, distHist2), hXX);
+  const distHist3 = new Array(28).fill(0);
+  for (let d = 0; d < 28; d++) distHist3[d] = 6 * (sameO[d] || 0) + 6 * (diffO[d] || 0);
+
+  const N3 = 3 * 81 * 81 * 81;
+  return {
+    N3,
+    n1_3: distHist3[1],
+    exact8N3Match: distHist3[1] === 8 * N3,
+    n3_3: distHist3[3],
   };
 }
 

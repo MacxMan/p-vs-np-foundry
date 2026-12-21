@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bitIdxBig, maxBitIdxBig, parityBig, pop32, popBig } from '../src/bits.mjs';
-import { bruteSharpSat, buildDenseXorExpander, buildDet3F2, buildMaj3Compose } from '../src/circuits.mjs';
+import { bruteSharpSat, buildClique3K5, buildDenseXorExpander, buildDet3F2, buildMaj3Compose, buildRandom2SatCircuit, evalCircuit } from '../src/circuits.mjs';
 import { dicksonGaussSum, nullspaceBasis, upperTriQuad, verifyLinearAveragedSupportIdentity } from '../src/dicksonArf.mjs';
 import { runTsre } from '../src/tsre.mjs';
 import { runQuadricPortalSharpSat } from '../src/quadricPortal.mjs';
-import { verifyC70DualOn81x81, verifyUnprunedCovPair } from '../src/maj3Formula.mjs';
-import { anfOf, cubicInvariants, mcPhPlusExact, quadSympRankFromAnf } from '../src/mcBounds.mjs';
+import { verifyC70DualOn81x81, verifyMaj3DistanceConvolution, verifyUnprunedCovPair } from '../src/maj3Formula.mjs';
+import { anfOf, cubicInvariants, exteriorWedgeKernelDim6, mcPhPlusExact, proveDet3McLowerBound, quadSympRankFromAnf } from '../src/mcBounds.mjs';
 import { ivExact, ivAdd, ivMul } from '../src/core/intervalCert.mjs';
 import { evaluatePredictor } from '../src/core/sandboxHarness.mjs';
 
@@ -112,7 +112,7 @@ test('Quadric-Portal matches brute-force #SAT on structured and dense circuits',
   }
 });
 
-test('C70 81x81 dual and unpruned 2-block covPair match exact proofs', () => {
+test('C70 81x81 dual, covPair a+b<=9, and 3-block convolution match exact proofs', () => {
   const dual = verifyC70DualOn81x81();
   assert.equal(dual.exactMatch2241_140, true);
   assert.equal(dual.maxSubRectPos, 10.5);
@@ -122,6 +122,39 @@ test('C70 81x81 dual and unpruned 2-block covPair match exact proofs', () => {
   assert.equal(cp.covPair_3_3, 4);
   assert.equal(cp.covPair_4_3, 4);
   assert.equal(cp.covPair_4_4, 4);
+  assert.equal(cp.covPair_5_3, 6);
+  assert.equal(cp.covPair_5_4, 6);
+  assert.equal(cp.covPair_6_3, 6);
   assert.equal(cp.cov2_10_8_analytical, 36);
   assert.equal(cp.cov2_11_9_p443, 36);
+  assert.equal(cp.cov2_12_9_zeroImport, 48);
+
+  const conv = verifyMaj3DistanceConvolution();
+  assert.equal(conv.exact8N3Match, true);
+});
+
+test('TSRE-Hybrid crushes CLIQUE_3(K_5) and random #2-SAT with exact #SAT', () => {
+  const c5 = buildClique3K5();
+  const r5 = runTsre(c5, { enableCollapse: true, enableOR: true, enablePD: true, pdRatioThresh: 1.22 });
+  assert.equal(r5.sharpSat, bruteSharpSat(c5));
+  assert.equal(r5.nodes < 1024, true);
+
+  const sat = buildRandom2SatCircuit(10, 20, 3004);
+  const rs = runTsre(sat, { enableCollapse: true, enableOR: true, enablePD: true, pdRatioThresh: 1.22 });
+  assert.equal(rs.sharpSat, bruteSharpSat(sat));
+  assert.equal(rs.nodes < 512, true);
+});
+
+test('Lefschetz wedge kernel and unconditional MC(DET_3(F2)) >= 6 hold', () => {
+  assert.equal(exteriorWedgeKernelDim6(2).kerDim, 9);
+  assert.equal(exteriorWedgeKernelDim6(4).kerDim, 5);
+  assert.equal(exteriorWedgeKernelDim6(6).kerDim, 1);
+
+  const det3 = buildDet3F2();
+  const tt9 = new Uint8Array(512);
+  for (let x = 0; x < 512; x++) tt9[x] = evalCircuit(det3, x);
+  const proof = proveDet3McLowerBound(tt9);
+  assert.equal(proof.rootMcLb, 5);
+  assert.equal(proof.bothSidesFlatGe8, 511);
+  assert.equal(proof.unconditionalMcLowerBound, 6);
 });

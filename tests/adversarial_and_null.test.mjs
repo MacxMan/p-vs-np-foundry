@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { anfOf, cubicInvariants, mcPhPlusExact } from '../src/mcBounds.mjs';
+import { maxBitIdxBig, pop32 } from '../src/bits.mjs';
 import { auditLegacyTensorRefutation } from '../src/maj3Formula.mjs';
 import { auditMaj3DensityFamily } from '../src/scaleChain.mjs';
 import { upperTriQuad } from '../src/dicksonArf.mjs';
@@ -79,4 +80,33 @@ test('ADVERSARIAL: verifyReceiptParity catches hash drift and witnessCount drift
   assert.equal(verifyReceiptParity(committed, committed).ok, true);
   assert.equal(verifyReceiptParity(committed, driftHash).ok, false);
   assert.equal(verifyReceiptParity(committed, driftCount).ok, false);
+});
+
+test('ADVERSARIAL: formal partial-derivative rank over F_2[x]/(x^2-x) exceeds 2m at m=2', () => {
+  // Explicit m=2 witness where x_i^2=x_i reduction gives formal derivative rank 5 > 2m = 4
+  const tt = new Uint8Array(64);
+  for (let x = 0; x < 64; x++) {
+    const z1 = (pop32(0b000011 & x) & 1) & (pop32(0b111000 & x) & 1);
+    const z2 = ((pop32(0b101101 & x) & 1) ^ z1) & ((pop32(0b100111 & x) & 1) ^ z1);
+    const st = x | (z1 << 6) | (z2 << 7);
+    tt[x] = pop32(0b11010101 & st) & 1;
+  }
+  const { a } = anfOf(tt, 6);
+  const pivots = new Map();
+  for (let i = 0; i < 6; i++) {
+    const bi = 1 << i;
+    let m = 0n;
+    for (let s = 0; s < 64; s++) {
+      if ((s & bi) && a[s] && (s ^ bi) !== 0) m |= 1n << BigInt(s ^ bi);
+    }
+    while (m > 0n) {
+      const p = maxBitIdxBig(m);
+      const ex = pivots.get(p);
+      if (ex !== undefined) m ^= ex;
+      else { pivots.set(p, m); break; }
+    }
+  }
+  assert.equal(pivots.size, 5);
+  assert.equal(pivots.size > 4, true);
+  assert.equal(cubicInvariants(a, 6).flattenRank <= 3, true);
 });

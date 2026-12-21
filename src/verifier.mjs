@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 export const EXPECTED_WITNESS_COUNT = 6;
-export const FOUNDRY_VERSION = '2.0.0';
+export const FOUNDRY_VERSION = '2.1.0';
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const SECRET_RE = /(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{25,}|sk-[A-Za-z0-9]{20,}|xoxb-[A-Za-z0-9-]{20,})/g;

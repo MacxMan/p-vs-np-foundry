@@ -1,14 +1,14 @@
 {
   "schema": "macxman-verify-receipt/v2",
   "foundry": "p-vs-np-foundry",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "verdict": "VERIFIED_6_OF_6",
   "witnessCount": 6,
   "determinism": "DETERMINISTIC_MATCH_OK",
   "privacyStatus": "PRIVACY_CLEAN",
   "privacyLeaks": [],
-  "suiteSha256": "ee79fc96c3ab998900228f7ba0a8af4e8fdebe0de6510b4a6bf966232dd24b3c",
-  "rawSuiteSha256": "7d6f74cc2d49a5038a2a542c2137dcb8538d78ea78657123868e42503097715f",
+  "suiteSha256": "2822447a73a533a4ad1d39235530dc1f6aa5c97cbae3e6e3c2dbe6d7195b0666",
+  "rawSuiteSha256": "9fd171d34877ad25eff686313d08addeb38ed48131829a4381cebab987433e39",
   "witnesses": [
     {
       "file": "W01_dual_lagrange_identity.mjs",
@@ -24,8 +24,8 @@
       "id": "W02_TSRE_AND_TSRE_OR",
       "status": "VERIFIED",
       "deterministic": true,
-      "sha256": "9b04edf2e1e6fc8db0629478fdf84a30ab6fa212dcce38d850e4ea95487266b4",
-      "rawSha256": "9b04edf2e1e6fc8db0629478fdf84a30ab6fa212dcce38d850e4ea95487266b4",
+      "sha256": "c3d89808adbb956588de743fadafca9dbdf0ad9e6fe7be400844dff52bf3d1aa",
+      "rawSha256": "c3d89808adbb956588de743fadafca9dbdf0ad9e6fe7be400844dff52bf3d1aa",
       "claimType": "PROVED_ALGORITHM_WITH_EMPIRICAL_SCALING"
     },
     {
@@ -33,8 +33,8 @@
       "id": "W03_MAJ3_FORMULA_BOUNDS",
       "status": "VERIFIED",
       "deterministic": true,
-      "sha256": "873b8d340875f3bc4dff28d6fb0924db03a5dbb2961cde22528533a7b0738775",
-      "rawSha256": "6eb8f5678e1732629d527ac05feae99500752f72d27eea8b803836a2eb5523e5",
+      "sha256": "13425a341cd2e651e6a2618c9b8b0a4da9a862d2016631813f2dd484a0456fb6",
+      "rawSha256": "d82707e39d2376bdb93df650844a84ab2620794455141b1ddb3ecda11654a72d",
       "claimType": "PROVED_BOUND_WITH_BUG_RESCUE"
     },
     {
@@ -51,8 +51,8 @@
       "id": "W05_MC_PH_AND_DET3",
       "status": "VERIFIED",
       "deterministic": true,
-      "sha256": "37a119169c60c356cdb4413370ccad928894c9b92b1d949649fef6dbaeb1d7bb",
-      "rawSha256": "37a119169c60c356cdb4413370ccad928894c9b92b1d949649fef6dbaeb1d7bb",
+      "sha256": "8511cec6a330d8f86f28f26c3d35d9fb54a10a7d6e3a44070861571d33694366",
+      "rawSha256": "8511cec6a330d8f86f28f26c3d35d9fb54a10a7d6e3a44070861571d33694366",
       "claimType": "PROVED_UNCONDITIONAL_LOWER_BOUND"
     },
     {

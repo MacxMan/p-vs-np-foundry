@@ -218,3 +218,83 @@ export function buildClique3K5() {
   }
   return { name: 'CLIQUE_3(K_5)', n, gates, outMask: cur[0][0], outConst: 1 };
 }
+
+export function buildRandom2SatCircuit(n, numClauses, seed) {
+  const rng = makeRng(seed);
+  const gates = [];
+  const and = (l, lc, r, rc) => {
+    const id = n + gates.length;
+    gates.push({ lMask: l, lConst: lc, rMask: r, rConst: rc });
+    return 1n << BigInt(id);
+  };
+  let cur = [];
+  for (let c = 0; c < numClauses; c++) {
+    const a = rng() % n;
+    let b = rng() % n;
+    if (b === a) b = (b + 1) % n;
+    const sa = rng() & 1;
+    const sb = rng() & 1;
+    const bad = and(1n << BigInt(a), sa ^ 1, 1n << BigInt(b), sb ^ 1);
+    cur.push([bad, 1]);
+  }
+  while (cur.length > 1) {
+    const next = [];
+    for (let i = 0; i < cur.length; i += 2) {
+      if (i + 1 < cur.length) {
+        next.push([and(cur[i][0], cur[i][1], cur[i + 1][0], cur[i + 1][1]), 0]);
+      } else {
+        next.push(cur[i]);
+      }
+    }
+    cur = next;
+  }
+  return {
+    name: `2sat_${n}_${numClauses}_${seed}`,
+    n,
+    gates,
+    outMask: cur[0][0],
+    outConst: cur[0][1],
+  };
+}
+
+export function buildParityTrap(n, seed) {
+  const rng = makeRng(seed);
+  const gates = [];
+  for (let k = 0; k < n; k++) {
+    let lm = 0n;
+    let rm = 0n;
+    for (let i = 0; i < n; i++) {
+      if (rng() & 1) lm |= 1n << BigInt(i);
+      if (rng() & 1) rm |= 1n << BigInt(i);
+    }
+    if (lm === 0n) lm = 1n << BigInt(k);
+    if (rm === 0n) rm = 1n << BigInt((k + 1) % n);
+    gates.push({ lMask: lm, lConst: rng() & 1, rMask: rm, rConst: rng() & 1 });
+  }
+  const allZ = ((1n << BigInt(n)) - 1n) << BigInt(n);
+  gates.push({ lMask: allZ, lConst: 0, rMask: allZ ^ (1n << BigInt(n)), rConst: 1 });
+  return { name: `trap_${n}_${seed}`, n, gates, outMask: 1n << BigInt(n + n), outConst: 0 };
+}
+
+export function buildCrossLayer(n, seed) {
+  const rng = makeRng(seed);
+  const gates = [];
+  const half = n >> 1;
+  for (let i = 0; i < half; i++) {
+    gates.push({ lMask: 1n << BigInt(2 * i), lConst: 0, rMask: 1n << BigInt(2 * i + 1), rConst: 0 });
+  }
+  for (let k = half; k < n; k++) {
+    let lm = 0n;
+    let rm = 0n;
+    for (let j = 0; j < half; j++) {
+      if (rng() & 1) lm |= 1n << BigInt(n + j);
+      if (rng() & 1) rm |= 1n << BigInt(n + j);
+    }
+    if (lm === 0n) lm = 1n << BigInt(n + (k % half));
+    if (rm === 0n) rm = 1n << BigInt(n + ((k + 1) % half));
+    gates.push({ lMask: lm, lConst: rng() & 1, rMask: rm, rConst: rng() & 1 });
+  }
+  const term = ((1n << BigInt(n)) - 1n) << BigInt(n);
+  gates.push({ lMask: term, lConst: 0, rMask: term & ~(1n << BigInt(n)), rConst: 1 });
+  return { name: `cross_${n}_${seed}`, n, gates, outMask: 1n << BigInt(n + n), outConst: 0 };
+}

@@ -1,6 +1,6 @@
 {
   "name": "p-vs-np-foundry",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Clean-slate v2.0.0 zero-dependency executable proofs, bounds, and exact #SAT solvers for Boolean circuits over B_2.",

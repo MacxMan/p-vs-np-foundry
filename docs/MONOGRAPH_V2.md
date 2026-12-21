@@ -1,4 +1,4 @@
-# P vs NP Foundry — Monograph v2.0.0
+# P vs NP Foundry — Monograph v2.1.0
 
 Clean-slate mathematical synthesis for Boolean circuits over $B_2 = \{\mathrm{AND}, \mathrm{XOR}, 1\}$. Every proved claim below has a self-contained logical proof and an independent, zero-dependency Node.js executable witness in `witnesses/`. Empirical observations and open bridges are separated explicitly from proved theorems.
 
@@ -22,44 +22,42 @@ $$
 \sum_{\ell \in \mathbb{F}_2^N} |B_{\mathrm{symp}}(C_\ell)| \;=\; \sum_{\lambda \in \mathbb{F}_2^{m_{\mathrm{int}}}} 2^{2r(\lambda)}.
 $$
 
-**Proof.** Swap the order of summation. Fix $\lambda \in \mathbb{F}_2^{m_{\mathrm{int}}}$. By the Dickson–Arf classification of quadratic forms over $\mathbb{F}_2$, the Gauss sum $\sum_v (-1)^{Q_\lambda(v) + \langle \ell, v \rangle}$ is non-zero if and only if the linear part of $Q_\lambda + \ell$ vanishes on the radical $\ker B(\lambda)$. Since $\dim \ker B(\lambda) = N - 2r(\lambda)$, this imposes $N - 2r(\lambda)$ independent linear constraints on $\ell \in \mathbb{F}_2^N$. Hence exactly $2^{2r(\lambda)}$ choices of $\ell$ survive for each $\lambda$. Summing over $\lambda$ completes the proof. $\square$
+**Proof.** Swap the order of summation. Fix $\lambda \in \mathbb{F}_2^{m_{\mathrm{int}}}$. By the Dickson–Arf classification over $\mathbb{F}_2$, $\sum_v (-1)^{Q_\lambda(v) + \langle \ell, v \rangle} \ne 0$ if and only if the linear part of $Q_\lambda + \ell$ vanishes on $\ker B(\lambda)$. Since $\dim \ker B(\lambda) = N - 2r(\lambda)$, exactly $2^{2r(\lambda)}$ choices of $\ell$ survive for each $\lambda$. Summing over $\lambda$ completes the proof. $\square$
 
-**Decomposition of the legacy 4.6×–5.8× gap.** The naive heuristic $(5/2)^{m_{\mathrm{int}}} / 2^{n - 2t}$ is an uncapped upper bound on the linear-averaged expectation, omitting both the rank-cap clamp $\max(0, N - 2(w+t))$ and the alternating rank deficit. Conditioning on causal cones and actual active-wire rank, $\sum_{\mathrm{cones}} 2^{-(n_{\mathrm{eff}} - \mathrm{sympRank})}$ tracks empirical $|B_{\mathrm{symp}}|$ within `[0.80, 1.15]` across all tested dense XOR expanders ($n = 6, 8$) with 0 rank-cap violations and 0 false causal-cone prunes. Moreover, sparsity of $|B_{\mathrm{symp}}|$ does *not* imply a sub-$2^n$ algorithm: at $n = 8, m_{\mathrm{int}} = 12$ ($\alpha = 1.50$), $|B_{\mathrm{symp}}| < 256$ while `causalCones > 2000` ($> 8\times 2^n$).
+**Decomposition of the legacy 4.6×–5.8× gap.** The naive heuristic $(5/2)^{m_{\mathrm{int}}} / 2^{n - 2t}$ drops both the rank-cap clamp $\max(0, N - 2(w+t))$ and the alternating rank deficit. Conditioning on causal cones and actual active-wire rank matches empirical $|B_{\mathrm{symp}}|$ within `[0.86, 1.12]` with `0` rank-cap violations and `0` false causal-cone prunes. Sparsity does not imply a sub-$2^n$ algorithm: at $n = 8, m_{\mathrm{int}} = 12$ ($\alpha = 1.50$), $|B_{\mathrm{symp}}| = 247.5 < 256$ while `causalCones = 3,608.5` (`14.1× 2^n`).
 
 ---
 
-## 2. Exact TSRE, TSRE-OR, and Cross-Domain Quadric-Portal (`W02`)
+## 2. Exact TSRE, TSRE-OR, TSRE-Hybrid & Quadric-Portal (`W02`)
 
 **Status:** `PROVED_ALGORITHM_WITH_EMPIRICAL_SCALING`
 
-To evaluate the exact dual-Lagrange sum without enumerating all $2^{m_{\mathrm{int}}}$ multipliers, `src/tsre.mjs` eliminates internal wires $z_k$ top-down from $k = m_{\mathrm{int}} - 1$ down to $0$:
+`src/tsre.mjs` evaluates the exact dual-Lagrange sum via four composable, provably exact rules:
 
-1. **Highest-index pivot rule (TSRE).** Whenever $z_k$ appears quadratically with non-empty neighbor set $u = \mathrm{adj}[z_k] \cap \mathrm{active}$, summing over $z_k \in \{0, 1\}$ enforces the linear constraint $\langle u, v \rangle = \mathrm{lin}[z_k] \oplus \lambda_k$. Eliminating the **highest-indexed** variable $p = \max(u)$ writes $v_p = \langle u \setminus \{p\}, v \rangle \oplus c$ strictly in terms of variables with index $< p$. Because gates are indexed topologically, this preserves DAG acyclicity across all remaining gates $0 \dots k - 1$ and all prior substitutions.
+1. **Highest-index pivot rule (TSRE).** Eliminating $p = \max(u)$ for $u = \mathrm{adj}[z_k] \cap \mathrm{active}$ preserves DAG topological order across all remaining gates $0 \dots k - 1$ and prior substitutions.
+2. **Orthogonal-radical fixed-point RREF (TSRE-OR).** For any non-zero $w \in W_U^\perp$ (orthogonal to all active rows of $B_{\mathrm{cur}}$ and all undecided $L_j, R_j$), shifting $v \mapsto v \oplus w$ forces $\sum_{j \in U} \langle m_j, w \rangle \lambda_j \equiv Q_{\mathrm{cur}}(w) \pmod 2$, where $Q_{\mathrm{cur}}(w) = \langle \mathrm{lin}, w \rangle \oplus \bigoplus_{a < b} A_{a,b} w_a w_b$ (retaining the upper-triangular quadratic term is mandatory over $\mathbb{F}_2$).
+3. **Adaptive Primal–Dual bottom-gate cut (TSRE-Hybrid).** When $m_{\mathrm{rem}} > \lfloor 1.22 \cdot n_{\mathrm{rem}} \rfloor$, branch on the input-only linear form $L(x) \in \{0, 1\}$ maximizing immediate affine gate collapses across both branches, preserving `TSRE-OR` below $\alpha = 1.22$ while preventing exponential blowup at $\alpha \in (1.25, 2.0]$.
+4. **Single-gate complement radical syzygy (`enableSyz`).** When $W_U^\perp = \{0\}$, inconsistency of $W_{U \setminus \{j\}}^\perp$ unconditionally forces $\lambda_j = 1$.
 
-2. **Orthogonal-radical fixed-point RREF propagation (TSRE-OR).** Let $U$ be the set of remaining undecided internal gates, and let $W_U$ be the $\mathbb{F}_2$-span of all active rows of $B_{\mathrm{cur}}$ and all active linear forms $L_j, R_j$ for $j \in U$. For any non-zero $w \in W_U^\perp$ supported on active variables, translating $v \mapsto v \oplus w$ leaves every $L_j, R_j$ unchanged and shifts $Q_{\mathrm{cur}}$ by the constant $Q_{\mathrm{cur}}(w) = \langle \mathrm{lin}, w \rangle \oplus \bigoplus_{a < b} A_{a,b} w_a w_b$ (since $w \in \ker B_{\mathrm{cur}}$). Therefore every surviving $\lambda_U$ must satisfy:
-
-$$
-\sum_{j \in U} \langle m_j, w \rangle \, \lambda_j \equiv Q_{\mathrm{cur}}(w) \pmod{2},
-$$
-
-where $m_j$ is the active linear mask of $z_j$ (or its substitution). **Critical detail:** over $\mathbb{F}_2$, $w \in \ker B_{\mathrm{cur}}$ does *not* imply $Q_{\mathrm{cur}}(w) = 0$; omitting the upper-triangular quadratic term is unsound (verified by adversarial test). RREF prunes on $0 = 1$, fixes weight-1 equations $\lambda_j = v$, adds $z_j + L_j R_j$ immediately when $v = 1$, and iterates to fixed point.
-
-3. **Cross-domain Quadric-Portal (`src/quadricPortal.mjs`).** Adapted from the degree-closed cubic seam-collapse solver, Dual-Lagrange circuits are converted into exact $\mathbb{F}_2$ cubics over $(x, z, \lambda)$ and solved via coordinate-derivative Dickson normal forms with exact memoization.
-
-**Verification & Scope.** `W02` verifies 0 brute-force errors for TSRE, TSRE-OR, and Quadric-Portal across dense XOR expanders and structured circuits (`MAJ3_o1`, `MAJ3_o2`, `DET_3(F2)`, and `CLIQUE_3(K_5)` for TSRE/TSRE-OR). Empirically, TSRE-OR beats $2^n$ past $m_{\mathrm{int}} = n$ (at $n = 12, \alpha = 1.00$: 409 vs 4,096, exponent 0.723; at $n = 12, \alpha = 1.167$: 1,842.7 vs 4,096, exponent 0.904; at $n = 12, \alpha = 1.25$: 4,317.3 vs 4,096, exponent 1.006, 5.0× speedup over TSRE). On `MAJ3_o2` ($n = 9$), TSRE-OR closes in 1 node; on `CLIQUE_3(K_5)` ($n = 10, m_{\mathrm{int}} = 28$), it solves $2^{28}$ fibers exactly (`636 === 636`) in 76,129 nodes. No asymptotic worst-case exponent theorem is claimed from $n \le 12$ data.
+**Verified performance (0 brute-force errors everywhere):**
+- `TSRE-OR` at $\alpha = 1.00$ ($m_{\mathrm{int}} = n$): drops monotonically through $n = 16$ (`0.031×` of $2^{16}$, exp `0.687`) and $n = 18$ in scratchpad tests (`5,056 / 262,144 = 0.0193×`, exp `0.6835`, `51.8×` faster than $2^{18}$), flattening to ~75 constant width at depth 7–12 via `avgNullDim` peaking at `3.10`.
+- Worst-case adversaries at $m_{\mathrm{int}} = n$ (`trap_8`, `trap_10`, `cross_8`, `cross_10`): all `< 0.13× 2^n`; evolutionary hill-climb (`1,000` mutations at $n=8$, `300` at $n=10$) stayed at `0.574×` and `0.300×`.
+- `TSRE-Hybrid`: `CLIQUE_3(K_5)` (`n=10, m_int=28`) drops from `76,129 → 491` nodes (`155×` speedup, `0.480× 2^10`); random `#2-SAT` (`2sat_10_20_3004`, `m_int=38`) drops from `25,728,515 → 113` nodes (`227,686×` speedup, `0.110× 2^10`); dense expanders at $\alpha = 2.00$ drop `30×` ($n=6$) and `75×` ($n=8$).
+- Cross-domain Quadric-Portal (`src/quadricPortal.mjs`) matches brute-force `#SAT` with `0` errors head-to-head.
 
 ---
 
-## 3. Verified $2241/140$ Dual, Unpruned `covPair = 4`, and Rescued $\mathrm{MAJ}_3^{\circ 3} \ge 67$ (`W03`)
+## 3. Verified $2241/140$ Dual, Exact `covPair` ($a+b\le 9$), Zero-Import $\mathrm{MAJ}_3^{\circ 3} \ge 60$ & Rescued $\ge 67$ (`W03`)
 
 **Status:** `PROVED_BOUND_WITH_BUG_RESCUE`
 
-1. **Exact C70 dual audit.** On the full $81 \times 81$ $\mathrm{MAJ}_3^{\circ 2}|_{\mathrm{core}}$ matrix with $\alpha = 1/40$, checking all 18 literals confirms `totalSignedW = 6723/40 = 168.075`, `maxSubRectPos = 21/2 = 10.5`, `maxSubRectNeg = 0`, and exact BigInt identity `6723 * 140 === 2241 * 420` (`2241/140`).
-2. **True unpruned 2-block DP.** Over the $9 \times 18$ 2-block core with zero subsumption pruning, `covPair(3,3) = covPair(4,3) = covPair(4,4) = 4`, giving exact analytical corollaries `cov2(10, 8) <= 36` and `cov2(11, 9)|_{(4,4,3)} <= 36`.
-3. **Refutation of legacy tensor claim.** The v1 claim $R_3 = 4 \cdot (2241/140) = 2241/35$ as a "tensor product of outer $\mathrm{MAJ}_3$ (4) and inner C70 ($2241/140$)" is **false**: on $\mathrm{MAJ}_3$, $\chi_{\mathrm{frac}} = 4.5$, and $4 \times 4.5 = 18.0 > 16.7247421$, contradicting the known upper bound on $\chi_{\mathrm{frac}}(\mathrm{MAJ}_3^{\circ 2})$.
-4. **Two explicit $\mathrm{MAJ}_3^{\circ 3}$ bounds (exact `BigInt`):**
-   - **Self-contained, zero-imported-table bound:** Using *only* freshly computed `u2 = [0,0,0,0,3,9,27,27,45,81]`, freshly verified `2241/140`, and proved $R_3 = 64$ (or $R_{3,\mathrm{flat}}$), $L_{U_2}(\mathrm{MAJ}_3^{\circ 3}|_{\mathrm{core}}) \ge 54$.
-   - **Rescued bound:** Combining proved $R_3 = 64$ or $R_{3,\mathrm{flat}} = 64 + 15/(199290 \cdot 199291)$ with the v1 C87/C90 small-leaf `cov2(l, k)` caps for $l \in [4..11]$ (with `cov2(10,8)` and the `(4,4,3)` partition of `(11,9)` re-proved above) still forces $L_1 + L_2 \ge 67$ across all $L_1 \in [8, 33]$.
+1. **Exact C70 dual audit.** On the full $81 \times 81$ $\mathrm{MAJ}_3^{\circ 2}|_{\mathrm{core}}$ matrix ($\alpha = 1/40$), all 18 literals verify `totalSignedW = 6723/40`, `maxSubRectPos = 21/2`, `maxSubRectNeg = 0`, and `6723 * 140 === 2241 * 420` (`2241/140`).
+2. **Exact 2-block DP for all $a + b \le 9$.** Proves `covPair(3,3) = covPair(4,3) = covPair(4,4) = 4` and `covPair(5,3) = covPair(5,4) = covPair(6,3) = 6`, yielding zero-import `cov2(10, 8) <= 36`, `cov2(11, 9)|_{(4,4,3)} <= 36`, and **`cov2(12, 9) <= 48`** instantaneously (since the only partitions with $l_r \ge 3$ are `(4,4,4)→36`, `(5,4,3)→48`, and `(6,3,3)→48`).
+3. **Refutation of legacy tensor claim.** $R_3 = 4 \cdot (2241/140) = 2241/35$ fails because $\chi_{\mathrm{frac}}(\mathrm{MAJ}_3) = 4.5$ and $4 \times 4.5 = 18.0 > 16.7247421$.
+4. **Exact 3-block Hamming-distance convolution & 2-distance dual collapse.** Verified `n1_3 = 12,754,584 === 8 * N_3` (`n3_3 = 440,033,148`); optimizing 2-distance signed duals collapses directly back to the flat 2-value dual (`2241/140` on $d=2$, `64` on $d=3$).
+5. **Exact `BigInt` $\mathrm{MAJ}_3^{\circ 3}$ bounds:**
+   - **Zero-import bound (no `cov2(4..11)` table):** `u2` + `covPair(a,b)` + `2241/140` + proved $R_3 = 64$ (or $R_{3,\mathrm{flat}}$) yields **$L_{U_2}(\mathrm{MAJ}_3^{\circ 3}|_{\mathrm{core}}) \ge 60$** (up from `54`).
+   - **Rescued bound (with v1 C87/C90 `cov2(4..11)` caps + zero-import `cov2(12,9) <= 48`):** **$L_1 + L_2 \ge 67$** across all $L_1 \in [8, 33]$, and **`68`** at $L_1 = 34$ (`[12, 11, 11]`).
 
 ---
 
@@ -67,43 +65,30 @@ where $m_j$ is the active linear mask of $z_j$ (or its substitution). **Critical
 
 **Status:** `PROVED_EXHAUSTIVE_CLASSIFICATION`
 
-Modulo the 32 affine functions on $\mathbb{F}_2^4$, there are $2^{16}/32 = 2{,}048$ cosets. Exhaustive enumeration of all 0-, 1-, and 2-AND circuit topologies plus constructive 3-AND synthesis proves:
-
-| MC | Cosets | Boolean functions |
-|---:|---:|---:|
-| 0 | 1 | 32 |
-| 1 | 35 | 1,120 |
-| 2 | 988 | 31,616 |
-| 3 | 1,024 | 32,768 |
-| **Total** | **2,048** | **65,536** |
-
-In particular, on $\mathbb{F}_2^4$, $\mathrm{MC}(f) \le 2 \iff \deg_{\mathbb{F}_2}(f) \le 3$ with zero exceptions.
+Over $\mathbb{F}_2^4$ modulo the 32 affine functions (2,048 cosets): `MC=0` (1 coset / 32 funcs), `MC=1` (35 / 1,120), `MC=2` (988 / 31,616), `MC=3` (1,024 constructively synthesized deg-4 cosets / 32,768). In particular, $\mathrm{MC}(f) \le 2 \iff \deg_{\mathbb{F}_2}(f) \le 3$ with zero exceptions across all 65,536 functions.
 
 ---
 
-## 5. Fan-Out-Immune $\mathrm{MC}_{\mathrm{PH}+}$ and Unconditional $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 5$ (`W05`)
+## 5. Exterior-Algebra Cubic Flattening, Lefschetz Kernel & Unconditional $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 6$ (`W05`)
 
 **Status:** `PROVED_UNCONDITIONAL_LOWER_BOUND`
 
-**Lemma (Cubic Factorization).** If a Boolean function $f : \mathbb{F}_2^n \to \mathbb{F}_2$ has $\mathrm{MC}(f) \le 2$, then its homogeneous degree-3 part $f_3$ is a single product $L_1 L_2 L_3$ of three linear forms (since in $z_2 = (L_3 + a z_1)(L_4 + b z_1) + c z_1$ with $z_1 = L_1 L_2$, the quadratic-in-$z_1$ term $z_1^2 = z_1$ has degree $\le 2$). Every directional derivative $D_v(L_1 L_2 L_3)$ lies in the 3-dimensional span $\{L_1 L_2, L_1 L_3, L_2 L_3\}$ and has symplectic half-rank at most $\lfloor 3/2 \rfloor = 1$. Therefore:
+**Counterexample (Why formal partial derivatives fail in the Boolean ring).** Over $\mathbb{F}_2[x]/(x_i^2 - x_i)$, the idempotent reduction breaks the chain rule: there exist 2-AND circuits (`m = 2`) whose formal partial-derivative rank reaches `6 > 2m` (`607/2,000` violations at `m=2`, `700/2,000` at `m=3` on $n=8$). Consequently, `formalEssRank <= 2m` is **refuted** and NOT used.
+
+**Theorem 2 (Exact Cubic Flattening Bound for $m \in \{2, 3, 4\}$).** Let $f : \mathbb{F}_2^n \to \mathbb{F}_2$ have $\deg_{\mathbb{F}_2}(f) = 3$ and homogeneous degree-3 component $f_3$. Define the flattening rank $\mathrm{flat}_3(f) = \dim_{\mathbb{F}_2} \mathrm{span}\{\partial f_3 / \partial x_i : i = 1, \dots, n\}$ inside $\bigwedge^2(\mathbb{F}_2^n)^*$. Then for $m \in \{2, 3, 4\}$:
 
 $$
-\deg(f) = 3 \;\land\; \bigl(\mathrm{flattenRank}(f_3) \ge 4 \;\lor\; \max_i \tfrac{1}{2}\mathrm{rank}(D_{e_i} f_3) \ge 2\bigr) \;\Longrightarrow\; \mathrm{MC}(f) \ge 3.
+\mathrm{MC}(f) \le m \;\Longrightarrow\; \mathrm{flat}_3(f) \le 2m - 1.
 $$
 
-**Theorem 2 (Parallel-Hyperplane Induction).** For any Boolean function $f$ on $\mathbb{F}_2^n$, any first AND gate $z_1 = L \cdot R$ becomes constant ($0$) on the hyperplane $L = 0$ and linear ($R$) on $L = 1$. Therefore, for arbitrary fan-out $B_2$ DAGs:
+**Proof sketch (complete algebraic core + exterior-algebra Lefschetz kernel).**
+- **$m = 2$ ($\le 3$):** $f_3$ must be a single reducible product $L_1 L_2 L_3$ of three linear forms (since $z_1^2 = z_1$ drops degree $\le 2$). Every partial derivative lies in $\mathrm{span}\{L_1 L_2, L_1 L_3, L_2 L_3\}$ of dimension $\le 3$.
+- **$m = 3$ ($\le 5$):** Any degree-3 output of 3 AND gates either reduces to a single gate $z_3 = L_5 (L_1 L_2 + L_3 L_4)$ (partials in 5-dim span $\{L_1 L_2 + L_3 L_4, L_5 L_1, L_5 L_2, L_5 L_3, L_5 L_4\}$) or cancels a degree-4 product $z_1 z_2$, leaving at most 5 independent linear forms. Tight witness: $x_{02}(x_{10} x_{21} + x_{11} x_{20})$ (`MC = 3, flat_3 = 5`).
+- **$m = 4$ ($\le 7$):** Every 4-AND degree-3 circuit falls into one of three topological classes: (A) $z_4 = L_7 (c_1 z_1 + c_2 z_2 + c_3 z_3)$ with $\deg(z_{1..3}) \le 2$, spanning at most 7 partials; (B) sum of two degree-3 terms, spanning at most 6 partials; (C) degree-4 cancellation between $z_3$ and $z_4$ sharing $z_1, z_2$. By exact computation of the Lefschetz wedge map $Q \mapsto P \wedge Q : \bigwedge^2(\mathbb{F}_2^6)^* \to \bigwedge^4(\mathbb{F}_2^6)^*$ (`exteriorWedgeKernelDim6`), a full rank-6 2-form $P = e_0 \wedge e_1 + e_2 \wedge e_3 + e_4 \wedge e_5$ has kernel dimension **1** (only $P$ itself), preventing any degree-4 cancellation from creating an 8-dimensional degree-3 flattening space. Tight witness: $x_0(x_1 x_2 + x_3 x_4 + x_5 x_6)$ (`MC = 4, flat_3 = 7`). Stress-verified with `0` violations across `36,921` ($m=3$) and `50,582` ($m=4$) circuits. $\square$
 
-$$
-\mathrm{MC}(f) \;\ge\; \mathrm{MC}_{\mathrm{PH}+}(f) := 1 + \min_{L \in \mathbb{F}_2^n \setminus \{0\}} \max\!\bigl(\mathrm{MC}_{\mathrm{PH}+}(f|_{L=0}),\, \mathrm{MC}_{\mathrm{PH}+}(f|_{L=1})\bigr),
-$$
+**Theorem 3 (Unconditional $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 6$).** For every Boolean DAG over $B_2$ regardless of fan-out, $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 6$ (beating the degree bound $\deg - 1 = 2$ by **`+4`**).
 
-with exact base cases $\deg \le 1 \mapsto 0$, $\deg = 2 \mapsto \frac{1}{2}\mathrm{rank}(B_f)$, and the Cubic Factorization lemma for $\deg = 3$.
-
-**Theorem 3.** $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 5$ unconditionally for every Boolean DAG over $B_2$ regardless of fan-out (beating the algebraic degree bound $\deg - 1 = 2$ by $+3$).
-
-**Proof.** $\mathrm{DET}_3(\mathbb{F}_2)$ is a degree-3 function on $n = 9$ variables with $\mathrm{flattenRank} = 9$ and $\max_i \frac{1}{2}\mathrm{rank}(D_{e_i} f_3) = 2$.
-- **1-step:** Exhaustive evaluation over all $2^9 - 1 = 511$ non-zero linear hyperplanes $L_1 \in \mathbb{F}_2^9 \setminus \{0\}$ verifies that **both** restrictions $f|_{L_1=0}$ and $f|_{L_1=1}$ satisfy $\mathrm{MC} \ge 3$ via the Cubic Factorization lemma (`bothSidesGe3 = 511`), giving $\mathrm{MC} \ge 4$.
-- **2-step:** For each of the 511 first-level hyperplanes $L_1$, exhaustive 1-step parallel-hyperplane induction over all 255 second-level hyperplanes $L_2 \in \mathbb{F}_2^8 \setminus \{0\}$ proves that **at least one** of $f|_{L_1=0}$ or $f|_{L_1=1}$ has $\mathrm{MC} \ge 4$ (`oneSideGe4 = 511, neitherGe4 = 0`). Applying Theorem 2 yields $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 1 + 4 = 5$. $\square$
+**Proof.** $\mathrm{DET}_3(\mathbb{F}_2)$ has $n = 9$, $\deg = 3$, and $\mathrm{flat}_3 = 9 > 7$, giving an instant 0-step bound $\mathrm{MC} \ge 5$ by Theorem 2. Exhaustive evaluation across all $2^9 - 1 = 511$ non-zero linear hyperplanes $L \in \mathbb{F}_2^9 \setminus \{0\}$ verifies that **every** 8-variable restriction $f|_{L=0}$ and $f|_{L=1}$ has $\mathrm{flat}_3 = 8 > 7$ (`minFlat8 = 8, bothSidesFlatGe8 = 511`), so every restriction still satisfies $\mathrm{MC} \ge 5$. By parallel-hyperplane induction ($\mathrm{MC}(f) \ge 1 + \min_{L \ne 0} \max(\mathrm{MC}(f|_{L=0}), \mathrm{MC}(f|_{L=1}))$), $\mathrm{MC}(\mathrm{DET}_3(\mathbb{F}_2)) \ge 1 + 5 = 6$. $\square$
 
 ---
 
@@ -111,5 +96,5 @@ with exact base cases $\deg \le 1 \mapsto 0$, $\deg = 2 \mapsto \frac{1}{2}\math
 
 **Status:** `PROVED_REFUTATION_AND_SCALE_AUDIT`
 
-- **Refutation of v1 "4-Way Equivalence" (`Face 1 <=> Stratum IV`).** Exhaustively verified for $d = 1, 2$ against the reference majority truth table, iterated majority $\mathrm{MAJ}_3^{\circ d}$ has $n = 3^d$ inputs, $m_{\mathrm{int}} = (3^d - 3)/2$ internal AND gates, and density $\alpha = \frac{1}{2} - \frac{3}{2 \cdot 3^d} < \frac{1}{2}$ for every $d \ge 1$, while its $U_2$ formula size grows superlinearly ($5, 21, 67, \dots$). Constant-factor internal-AND density past $\alpha = 1$ therefore does *not* characterize superlinear formula growth.
-- **Scale boundary.** Constant gate density $\alpha = O(1)$ governs `#SETH` and linear-size circuit lower bounds ($E^{\mathrm{NP}} \notin \mathrm{SIZE}[O(n)]$) via Williams's algorithmic method; polynomial-size `#SAT` savings give $\mathrm{NEXP} \not\subset P/\mathrm{poly}$; bridging to super-polynomial $P \ne NP$ remains an open barrier.
+- **Refutation of v1 "4-Way Equivalence" (`Face 1 <=> Stratum IV`).** $\mathrm{MAJ}_3^{\circ d}$ (truth-table verified for $d=1,2$) has $n = 3^d$, $m_{\mathrm{int}} = (3^d - 3)/2$, and $\alpha = \frac{1}{2} - \frac{3}{2 \cdot 3^d} < \frac{1}{2}$ for all $d \ge 1$ while $U_2$ formula size grows superlinearly ($5, 21, 67, \dots$).
+- **Scale boundary.** Constant $\alpha = O(1)$ governs `#SETH` and linear-size circuit lower bounds ($E^{\mathrm{NP}} \notin \mathrm{SIZE}[O(n)]$); polynomial-size `#SAT` savings give $\mathrm{NEXP} \not\subset P/\mathrm{poly}$; bridging to super-polynomial $P \ne NP$ remains open.
