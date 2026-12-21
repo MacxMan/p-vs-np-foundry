@@ -9,6 +9,20 @@ import { verifyC70DualOn81x81, verifyMaj3DistanceConvolution, verifyUnprunedCovP
 import { anfOf, cubicInvariants, exteriorWedgeKernelDim6, mcPhPlusExact, proveDet3McLowerBound, quadSympRankFromAnf } from '../src/mcBounds.mjs';
 import { ivExact, ivAdd, ivMul } from '../src/core/intervalCert.mjs';
 import { evaluatePredictor } from '../src/core/sandboxHarness.mjs';
+import {
+  buildUltimateAdv,
+  evalRawBrute,
+  unifiedSharpSatExact,
+} from '../src/b2LinearSharpSat.mjs';
+import {
+  proveHc4BoolMcExact4,
+  verifyMcspMcLe1Decider,
+} from '../src/exteriorHcAndMcsp.mjs';
+import {
+  verifyCcz8TermIdentity,
+  verifyCs2Rank3Exact,
+  verifyKStarRealClifford,
+} from '../src/cliffordExtent.mjs';
 
 test('bits primitives handle 32-bit and BigInt masks accurately', () => {
   assert.equal(pop32(0b101101), 4);
@@ -157,4 +171,41 @@ test('Lefschetz wedge kernel and unconditional MC(DET_3(F2)) >= 6 hold', () => {
   assert.equal(proof.rootMcLb, 5);
   assert.equal(proof.bothSidesFlatGe8, 511);
   assert.equal(proof.unconditionalMcLowerBound, 6);
+});
+
+test('unifiedSharpSatExact matches brute-force #SAT on UltimateAdv (2N & 4N)', () => {
+  for (const numNands of [2, 4]) {
+    for (let seed = 1; seed <= 3; seed++) {
+      const n = 9;
+      const raw = buildUltimateAdv(n, Math.round(n * 4.8), 44000 + numNands * 100 + seed * 17, numNands);
+      assert.equal(unifiedSharpSatExact(n, raw), evalRawBrute(n, raw, null));
+    }
+  }
+});
+
+test('proveHc4BoolMcExact4 proves C_AND^{Bool}(HC_4) = 4 without sampling', () => {
+  const res = proveHc4BoolMcExact4();
+  assert.equal(res.proved, true);
+  assert.equal(res.exactBoolMc, 4);
+  assert.equal(res.circuitErrors, 0);
+  assert.equal(res.exteriorDivisors, 0);
+  assert.equal(res.affineHyperplaneDropsTo3, 0);
+});
+
+test('verifyMcspMcLe1Decider is exact on all 65,536 k=4 TTs and k=5 S_1^(5)', () => {
+  const res = verifyMcspMcLe1Decider();
+  assert.equal(res.ok, true);
+  assert.equal(res.k4Errors, 0);
+  assert.equal(res.k5YesErrors, 0);
+  assert.equal(res.k5RandErrors, 0);
+  assert.equal(res.k5QuadErrors, 0);
+});
+
+test('Real-Clifford identities and |CS>^2 rank-3 decomposition hold exactly', () => {
+  assert.equal(verifyCcz8TermIdentity().ok, true);
+  assert.equal(verifyKStarRealClifford(4).ok, true);
+  const cs2 = verifyCs2Rank3Exact();
+  assert.equal(cs2.ok, true);
+  assert.equal(cs2.rank, 3);
+  assert.equal(cs2.maxAmplitudeError < 1e-15, true);
 });

@@ -9,6 +9,11 @@ import { auditLegacyTensorRefutation } from '../src/maj3Formula.mjs';
 import { auditMaj3DensityFamily } from '../src/scaleChain.mjs';
 import { upperTriQuad } from '../src/dicksonArf.mjs';
 import { buildReceipt, scanPrivacy, verifyReceiptParity } from '../src/verifier.mjs';
+import { auditMaj7AiRefutation, evalMaj7_4And } from '../src/exteriorHcAndMcsp.mjs';
+import {
+  auditBarvinokHc4Direct,
+  auditTruthTableSaturationRefutation,
+} from '../src/cliffordExtent.mjs';
 
 test('ADVERSARIAL: omitting upperTriQuad over F_2 fails on ker(B) vector', () => {
   // For Q(x) = x_0 x_1 + x_2 x_3, w = (1,1,1,1) satisfies B(w, v) = 0 for w itself
@@ -109,4 +114,29 @@ test('ADVERSARIAL: formal partial-derivative rank over F_2[x]/(x^2-x) exceeds 2m
   assert.equal(pivots.size, 5);
   assert.equal(pivots.size > 4, true);
   assert.equal(cubicInvariants(a, 6).flattenRank <= 3, true);
+});
+
+test('ADVERSARIAL: 4-AND MAJ_7 maxes out AI=4 and RDim(3,3)=0', () => {
+  const res = auditMaj7AiRefutation();
+  assert.equal(res.refuted, true);
+  assert.equal(res.circuitErrors, 0);
+  assert.equal(res.maj7AndGates, 4);
+  assert.equal(res.maj7Ai, 4);
+  assert.equal(res.maj7Rdim33, 0);
+  assert.equal(evalMaj7_4And(0b0001111).out, 1);
+  assert.equal(evalMaj7_4And(0b0000111).out, 0);
+});
+
+test('AUDIT: non-aliased HC_4 Z_C(z) (deg 5) has no real sign change in (0, 1)', () => {
+  const res = auditBarvinokHc4Direct();
+  assert.equal(res.ok, true);
+  assert.equal(res.zero.z0, 0);
+  assert.equal(res.walsh.z0, 24);
+  assert.equal(res.zero.hasSignChangeIn01, false);
+  assert.equal(res.walsh.hasSignChangeIn01, false);
+});
+
+test('ADVERSARIAL: balanced-cut F_2 rank saturates to balanced null by m=N', () => {
+  const res = auditTruthTableSaturationRefutation();
+  assert.equal(res.refuted, true);
 });

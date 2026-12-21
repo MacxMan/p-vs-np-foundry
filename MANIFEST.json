@@ -1,6 +1,6 @@
 {
   "foundry": "p-vs-np-foundry",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "schema": "macxman-manifest/v2",
   "coreModules": [
     "src/bits.mjs",
@@ -11,6 +11,9 @@
     "src/mcBounds.mjs",
     "src/maj3Formula.mjs",
     "src/scaleChain.mjs",
+    "src/b2LinearSharpSat.mjs",
+    "src/exteriorHcAndMcsp.mjs",
+    "src/cliffordExtent.mjs",
     "src/core/intervalCert.mjs",
     "src/core/sandboxHarness.mjs",
     "src/verifier.mjs"
@@ -21,7 +24,10 @@
     "witnesses/W03_maj3_formula_bounds.mjs",
     "witnesses/W04_four_var_mc_dichotomy.mjs",
     "witnesses/W05_mc_ph_and_det3.mjs",
-    "witnesses/W06_complexity_scale_chain.mjs"
+    "witnesses/W06_complexity_scale_chain.mjs",
+    "witnesses/W07_b2_linear_sharp_sat.mjs",
+    "witnesses/W08_exterior_hc4_and_mcsp.mjs",
+    "witnesses/W09_clifford_identities_and_refutations.mjs"
   ],
   "tests": [
     "tests/core_math.test.mjs",

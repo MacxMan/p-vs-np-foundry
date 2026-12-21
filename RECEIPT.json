@@ -1,14 +1,14 @@
 {
   "schema": "macxman-verify-receipt/v2",
   "foundry": "p-vs-np-foundry",
-  "version": "2.1.0",
-  "verdict": "VERIFIED_6_OF_6",
-  "witnessCount": 6,
+  "version": "2.2.0",
+  "verdict": "VERIFIED_9_OF_9",
+  "witnessCount": 9,
   "determinism": "DETERMINISTIC_MATCH_OK",
   "privacyStatus": "PRIVACY_CLEAN",
   "privacyLeaks": [],
-  "suiteSha256": "2822447a73a533a4ad1d39235530dc1f6aa5c97cbae3e6e3c2dbe6d7195b0666",
-  "rawSuiteSha256": "9fd171d34877ad25eff686313d08addeb38ed48131829a4381cebab987433e39",
+  "suiteSha256": "b4d60b5f1b9199c80b4329a43f7f8195927c4f6112b79fdb822b1b9883965e93",
+  "rawSuiteSha256": "efb49b16348e13041488c02eda9d55e1c49753fc8535ff5f3d4c9b52f2878c8f",
   "witnesses": [
     {
       "file": "W01_dual_lagrange_identity.mjs",
@@ -63,6 +63,33 @@
       "sha256": "da0118b6377db792019e0ef79d2f86393065b84e19ee7069fb34cea1e7573e06",
       "rawSha256": "da0118b6377db792019e0ef79d2f86393065b84e19ee7069fb34cea1e7573e06",
       "claimType": "PROVED_REFUTATION_AND_SCALE_AUDIT"
+    },
+    {
+      "file": "W07_b2_linear_sharp_sat.mjs",
+      "id": "W07_B2_LINEAR_SHARP_SAT",
+      "status": "VERIFIED",
+      "deterministic": true,
+      "sha256": "f4b21e93ec7de40d368d1a62ab686252e2b6b5ab07cb44c50739f0762600bfb2",
+      "rawSha256": "211e94ca5dd1a14e431630b989de3b2c09ea0fc42d1b7a9c3fe73b64f235c53f",
+      "claimType": "PROVED_REDUCTIONS_WITH_EMPIRICAL_BENCHMARK"
+    },
+    {
+      "file": "W08_exterior_hc4_and_mcsp.mjs",
+      "id": "W08_EXTERIOR_HC4_AND_MCSP",
+      "status": "VERIFIED",
+      "deterministic": true,
+      "sha256": "8c2916b635166715618ac17a7d3f43707177e836261e543a582e11f4a601ae68",
+      "rawSha256": "8c2916b635166715618ac17a7d3f43707177e836261e543a582e11f4a601ae68",
+      "claimType": "PROVED_FINITE_AND_REFUTATION_AUDIT"
+    },
+    {
+      "file": "W09_clifford_identities_and_refutations.mjs",
+      "id": "W09_CLIFFORD_IDENTITIES_AND_REFUTATIONS",
+      "status": "VERIFIED",
+      "deterministic": true,
+      "sha256": "90d8df9aea56767a1be8aef04cb6fc7840410779c987f7f58b9aae98318799f9",
+      "rawSha256": "3ed8a52f7af4c9dc103f5c5460649939c29c81890f96be3cc6147732768e85e9",
+      "claimType": "PROVED_IDENTITIES_AND_REFUTATION_AUDIT"
     }
   ]
 }

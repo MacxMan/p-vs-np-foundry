@@ -10,7 +10,7 @@ import { discoverWitnesses, EXPECTED_WITNESS_COUNT, verifySuite } from '../src/v
 const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('discovers all 6 v2.0.0 theorem witnesses', () => {
+test('discovers all 9 v2.2.0 theorem witnesses', () => {
   const list = discoverWitnesses(path.join(REPO_ROOT, 'witnesses'));
   assert.equal(list.length, EXPECTED_WITNESS_COUNT);
 });
@@ -21,7 +21,7 @@ test('verify_runner.mjs is cwd-independent with --check-receipt', async () => {
     cwd: os.tmpdir(),
     encoding: 'utf8',
   });
-  assert.match(stdout, /VERIFIED_6_OF_6/);
+  assert.match(stdout, /VERIFIED_9_OF_9/);
 });
 
 test('verifySuite reports deterministic PRIVACY_CLEAN receipt', async () => {
@@ -29,5 +29,5 @@ test('verifySuite reports deterministic PRIVACY_CLEAN receipt', async () => {
   assert.equal(allVerified, true);
   assert.equal(receipt.determinism, 'DETERMINISTIC_MATCH_OK');
   assert.equal(receipt.privacyStatus, 'PRIVACY_CLEAN');
-  assert.equal(receipt.witnessCount, 6);
+  assert.equal(receipt.witnessCount, 9);
 });

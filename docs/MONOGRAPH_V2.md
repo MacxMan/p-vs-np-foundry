@@ -1,6 +1,6 @@
-# P vs NP Foundry — Monograph v2.1.0
+# P vs NP Foundry — Monograph v2.2.0
 
-Clean-slate mathematical synthesis for Boolean circuits over $B_2 = \{\mathrm{AND}, \mathrm{XOR}, 1\}$. Every proved claim below has a self-contained logical proof and an independent, zero-dependency Node.js executable witness in `witnesses/`. Empirical observations and open bridges are separated explicitly from proved theorems.
+Clean-slate mathematical synthesis for Boolean circuits over $B_2 = \{\mathrm{AND}, \mathrm{XOR}, 1\}$. Every proved claim below has a self-contained logical proof and an independent, zero-dependency Node.js executable witness in `witnesses/`. Proof status is tagged explicitly throughout: `PROVED`, `PROVED_FINITE`, `PROVED_CONDITIONAL_ON_LITERATURE`, `EMPIRICAL_BENCHMARK`, `REFUTED`, and `OPEN`. **`P vs NP` itself remains `OPEN`.**
 
 ---
 
@@ -98,3 +98,53 @@ $$
 
 - **Refutation of v1 "4-Way Equivalence" (`Face 1 <=> Stratum IV`).** $\mathrm{MAJ}_3^{\circ d}$ (truth-table verified for $d=1,2$) has $n = 3^d$, $m_{\mathrm{int}} = (3^d - 3)/2$, and $\alpha = \frac{1}{2} - \frac{3}{2 \cdot 3^d} < \frac{1}{2}$ for all $d \ge 1$ while $U_2$ formula size grows superlinearly ($5, 21, 67, \dots$).
 - **Scale boundary.** Constant $\alpha = O(1)$ governs `#SETH` and linear-size circuit lower bounds ($E^{\mathrm{NP}} \notin \mathrm{SIZE}[O(n)]$); polynomial-size `#SAT` savings give $\mathrm{NEXP} \not\subset P/\mathrm{poly}$; bridging to super-polynomial $P \ne NP$ remains open.
+
+---
+
+## 7. Zero-Error $B_2$ Linear-Size `#SAT` Reductions & Gaspers Bridge (`W07`)
+
+**Status:** `PROVED_REDUCTIONS` + `PROVED_CONDITIONAL_ON_LITERATURE` (Gaspers, Nov 2026) + `EMPIRICAL_BENCHMARK` (`OPEN` unconditionally past `4.576n`)
+
+1. **Bug-free propagation (`eliminated[g]`).** Earlier prototype code checked `alias[n + g] === n + g` to skip gates, which silently drops live aliased constraints. Tracking explicit elimination flags `eliminated[g]` resolves this completely (`0/42` brute-force `#SAT` errors across all 6 circuit families in `W07`).
+2. **Exact zero-cost reductions.** `src/b2LinearSharpSat.mjs` combines:
+   - **Root-AND/NAND unfolding:** for any weight-3 root gate, negate the root and use $\#C = 2^n - \#(\neg C)$.
+   - **Top-XOR phase-pinning & bottom-$\mathrm{GL}(n, \mathbb{F}_2)$ peeling:** push top linear gates into $(-1)^{a \oplus b} = (-1)^a (-1)^b$ phase pins and absorb degree-1 linear input gates by exact basis change.
+   - **Unpeeled top-XOR tree aliasing:** when `peeledBot === 0` and `peeledTop <= 7`, keeping the top XOR tree unpeeled forces alias propagation across the coupled nonlinear children.
+3. **Conditional unconditional threshold.** Given Gaspers' cliquewidth bound $\mathrm{cw}(R_C^*) \le 0.139822 N_3 + o(N_3)$ and the Euler–Betti bound $N_3(R_C^*) \le 2s - 2n$, exact `#SAT` runs in $O^*(2^{(1-\delta)n})$ for $s \le (1 + \frac{1}{2 \cdot 0.139822} - \varepsilon) n \approx (4.57597 - \varepsilon) n$. A single 2-way branch must drop $N_3$ by more than $\Delta_{\mathrm{crit}} = 1 / 0.139822 \approx 7.152$ on average to beat $2^n$.
+4. **Empirical finite-$n$ benchmark (NOT an asymptotic theorem).** At $n = 24, c = 5.0$, the uncapped effective branching base stays strictly below `2.000` on `ZeroDead`, `Girth6_FO2_AND1`, `SandwichAND`, `SandwichNAND_G6`, `UltimateAdv_2N`, and `UltimateAdv_4N`. Proving an unconditional worst-case base `< 2` past `4.576n` for arbitrary $B_2$ DAGs remains **`OPEN`**.
+
+---
+
+## 8. Exact $C_{\mathrm{AND}}^{\mathrm{Bool}}(\mathrm{HC}_4) = 4$, `MCSP[MC <= 1]` Decider & `AI`/`RDim` Refutation (`W08`)
+
+**Status:** `PROVED_FINITE` / `PROVED` / `REFUTED`
+
+1. **Boolean vs. formal-arithmetic gap atom (`PROVED_FINITE`).** On $K_4$ ($N = 6$ edges, $3$ Hamiltonian cycles), $\mathrm{HC}_4 = M_1 M_2 \oplus M_1 M_3 \oplus M_2 M_3$ ($M_1 = e_0 e_1, M_2 = e_2 e_3, M_3 = e_4 e_5$). The explicit 4-AND Boolean circuit
+   $$((M_1 \oplus M_2) \land (M_1 \oplus M_3)) \oplus M_1$$
+   matches $\mathrm{HC}_4$ on all $64/64$ inputs (`0` errors) and exhibits formal polynomial defect $M_1^2 - M_1 = e_0^2 e_1^2 - e_0 e_1$, which vanishes modulo $\langle x_i^2 - x_i \rangle$ but is nonzero in $\mathbb{F}_2[x]$.
+   Over the associated graded exterior algebra $\bigwedge^*(\mathbb{F}_2^6)$ (where $x \wedge x = 0$ captures degree drop from $x_i^2 = x_i$), every 3-AND Boolean circuit produces $\mathrm{Hom}_4(\mathrm{out}) = L_1 \wedge L_2 \wedge \omega_2 \in \bigwedge^4(\mathbb{F}_2^6)$, forcing a nonzero linear divisor $L_1 \wedge \mathrm{Hom}_4(\mathrm{out}) = 0$ in $\bigwedge^5(\mathbb{F}_2^6)$ and $\deg(f|_{L_1=0}) \le 3$. Exhaustive verification checks `0/63` nonzero linear divisors and `0/126` affine hyperplanes dropping degree $\le 3$, proving **$C_{\mathrm{AND}}^{\mathrm{Bool}}(\mathrm{HC}_4) = 4$** without sampling.
+2. **Scope note on $\mathrm{HC}_n$ over $\mathbb{F}_2$.** Computing the Hamiltonian Cycle polynomial over $\mathbb{F}_2$ yields parity ($\#\mathrm{HC} \bmod 2$, in $\oplus P$), not existence ($\mathrm{NP}$). It coincides with $\mathrm{OR}$ on $K_4$ (3 cycles, odd) but diverges starting at $K_5$ (12 cycles).
+3. **Exact `MCSP[MC <= 1]` algebraic decider (`PROVED`).** `decideMcLe1` checks (i) Möbius ANF degree $\le 2$ and (ii) vanishing of all $\binom{k}{4}$ $4\times 4$ Pfaffians of the quadratic alternating matrix $B_f$ (equivalent to $\mathrm{rank}(B_f) \le 2$) in $O(N \log N + k^4)$ operations. Verified with `0` errors on all $65{,}536$ truth tables at $k = 4$ and all $9{,}984$ YES instances plus controls at $k = 5$.
+4. **Refutation of `AI(f)` and `RDim(d_1, d_2)` as superlinear $C_{\mathrm{AND}}$ bounds (`REFUTED`).** An explicit 4-AND circuit for $\mathrm{MAJ}_7$ (3 full adders + 1 $\mathrm{MAJ}_3$) matches all $128/128$ inputs and already achieves maximum algebraic immunity $\mathrm{AI} = 4$ and $\mathrm{RDim}(3, 3) = 0$, indistinguishable from balanced random `NULL` functions on $n = 7$.
+
+---
+
+## 9. Real-Clifford Identities, Exact $|CS\rangle^{\otimes 2}$ Rank-3 Decomposition & Refutations (`W09`)
+
+**Status:** `PROVED` / `REFUTED`
+
+1. **Exact Real-Clifford bent-Walsh identities (`PROVED`).** `src/cliffordExtent.mjs` verifies the 8-term $\mathrm{CCZ}$ identity (`0` errors, $L_1$ norm $8/6$) and the $k$-star bent-Walsh Real-Clifford identity for $k = 1 \dots 4$ (`0` integer errors, `0` $z_i z_j$ cross-terms, $L_1$ norm $2^{k+1}/(2^k + 1)$).
+2. **Exact $|CS\rangle^{\otimes 2}$ rank-3 decomposition (`PROVED`).**
+   $$|CS\rangle^{\otimes 2} = \frac{1+i}{2}|+\rangle^{\otimes 4} + \frac{1-i}{2}|CZ\rangle^{\otimes 2} - \frac{1}{2}|1111\rangle$$
+   verified to `< 1e-15` amplitude error across all 16 basis states. This yields exact deterministic $O^*(3^{m/2}) = O^*(2^{0.79248 m})$ counting for $\mathrm{MOD}_4 \circ \mathrm{AND}_2 \circ \mathrm{XOR}$ circuits up to $m < 1.26186 n$.
+3. **Single-copy stabilizer-extent ceiling (`PROVED`).** Gidney's extent $\xi_{\mathrm{AND}} = 16/9$ yields the universal ceiling $C_{\mathrm{AND}}(f) \le n / \log_2(16/9) \approx 1.20471 n$, ruling out single-copy stabilizer extent as a route to superlinear $C_{\mathrm{AND}}$ bounds.
+4. **Barvinok `Z_C(z)` DFT-aliasing audit (`OPEN_REQUIRES_EXACT_DEGREE_COMPLEX_ROOT_AUDIT`).** Direct non-aliased evaluation of `HC_4`'s exact degree-5 partition polynomial $Z_C(z) = \sum_x C_z(x)$ yields $Z(0) = 0, Z(1) = 10$ (Zero mode) and $Z(0) = 24, Z(1) = 10$ (Walsh mode), with **no real sign change inside $(0, 1)$**. An earlier scratchpad DFT with `maxDeg = 4` wrapped $z^5$ onto $z^0$ and produced spurious negative values at $z = 0$; consequently, Barvinok zero-free continuation is recorded as `OPEN` rather than `REFUTED` until audited at exact degree with arbitrary precision.
+5. **Balanced-cut $\mathbb{F}_2$ rank saturation (`REFUTED`).** On $N = 8$, random $B_2$ circuits with $m = 8$ AND gates already match balanced random `NULL` functions in median $\log_2 \mathrm{rk}_{\mathbb{F}_2}(M_f^{(4|4)})$, reflecting Natural Proofs saturation.
+
+---
+
+## 10. Formal Restrictions vs. Framework Scope Choices (`OPEN` Boundary)
+
+To keep scope claims explicit:
+- **Fundamental barriers keeping `P vs NP` open:** (1) Boolean idempotence $x_i^2 = x_i$ enabling unbounded formal-degree blowup and cancellation (the exact gap between `VP != VNP` over $\mathbb{F}_2$ and Boolean `P != NP`), (2) arbitrary depth and unlimited wire-sharing, and (3) worst-case super-polynomial asymptotic scaling.
+- **Framework conventions chosen here (not forced by `P vs NP`):** non-uniform circuits (`P/poly` rather than uniform `P`), free `XOR` gates ($C_{\mathrm{AND}}$), $\mathbb{F}_2$ parity on $\mathrm{HC}_n$ rather than $\mathrm{OR}$, exact `#SAT` rather than approximate `CAPP`, and exponential base `< 2` rather than super-polynomial savings $2^n / n^{\omega(1)}$.

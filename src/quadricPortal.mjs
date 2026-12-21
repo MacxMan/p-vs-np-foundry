@@ -1,6 +1,6 @@
 /**
  * src/quadricPortal.mjs — Cross-domain degree-closed Quadric-Portal cubic exponential-sum
- * solver (adapted from the-lab seamCollapse.ts) for exact B_2 #SAT via Dual-Lagrange cubics.
+ * solver for exact B_2 #SAT via Dual-Lagrange cubics.
  */
 
 import { bitIdxBig } from './bits.mjs';
