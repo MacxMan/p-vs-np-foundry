@@ -1,30 +1,17 @@
 {
   "name": "p-vs-np-foundry",
-  "version": "1.0.0",
-  "description": "Zero-dependency 92-campaign deterministic P vs NP Tight Neither closure, 4-face Tseitin-Symplectic polytope H_PNP, and zero-axiom Lean 4 core.",
+  "version": "2.0.0",
+  "private": true,
   "type": "module",
+  "description": "Clean-slate v2.0.0 zero-dependency executable proofs, bounds, and exact #SAT solvers for Boolean circuits over B_2.",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test util_pnp_core.test.mjs && node verify_runner.mjs",
-    "verify": "node verify_runner.mjs",
-    "test:unit": "node --test util_pnp_core.test.mjs",
-    "closure": "node campaign_92_cycle23_stratum4_tight_neither_and_4way_citadel_closure.mjs",
-    "bridging": "node campaign_91_cycle22_bridging_classification_causal_cone_and_sauce_reuse_collapse.mjs"
+    "verify": "node verify_runner.mjs --check-receipt",
+    "verify:write": "node verify_runner.mjs --write-receipt --quiet",
+    "verify:quiet": "node verify_runner.mjs --check-receipt --quiet",
+    "test": "node --test tests/*.test.mjs"
   },
-  "keywords": [
-    "p-vs-np",
-    "computational-complexity",
-    "circuit-complexity",
-    "formula-complexity",
-    "multiplicative-complexity",
-    "sharp-sat",
-    "dickson-arf",
-    "symplectic-pencils",
-    "proof-complexity",
-    "lean4"
-  ],
-  "author": "macxman",
   "license": "MIT"
 }

@@ -1,9 +1,10 @@
-name: Verify P vs NP Foundry (92 Campaigns)
+name: Verify p-vs-np-foundry v2
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, v2.0.0]
   pull_request:
+    branches: [main]
 
 jobs:
   verify:
@@ -16,4 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm test
+      - name: Run unit, adversarial, and verifier tests (read-only)
+        run: npm test
+      - name: Verify deterministic witness suite and receipt parity
+        run: node verify_runner.mjs --check-receipt --quiet

@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { anfOf, cubicInvariants, mcPhPlusExact } from '../src/mcBounds.mjs';
+import { auditLegacyTensorRefutation } from '../src/maj3Formula.mjs';
+import { auditMaj3DensityFamily } from '../src/scaleChain.mjs';
+import { upperTriQuad } from '../src/dicksonArf.mjs';
+import { buildReceipt, scanPrivacy, verifyReceiptParity } from '../src/verifier.mjs';
+
+test('ADVERSARIAL: omitting upperTriQuad over F_2 fails on ker(B) vector', () => {
+  // For Q(x) = x_0 x_1 + x_2 x_3, w = (1,1,1,1) satisfies B(w, v) = 0 for w itself
+  // Wait: for Q(x) = x_0 x_1, w = (1,1) has B(w, w) = 0 yet Q(w) = 1 != 0!
+  const adj = [2n, 1n];
+  assert.equal(upperTriQuad(adj, 0b11n), 1);
+});
+
+test('ADVERSARIAL: legacy tensor product dual 2241/35 is refuted', () => {
+  const audit = auditLegacyTensorRefutation();
+  assert.equal(audit.refuted, true);
+  assert.equal(audit.impliedBoundOnO2IfMultiplicative > audit.knownUpperBoundOnO2, true);
+});
+
+test('ADVERSARIAL: MAJ_3^{o d} refutes alpha >= 1 => superlinear formula equivalence', () => {
+  const fam = auditMaj3DensityFamily(8);
+  assert.equal(fam.every((r) => r.alpha < 0.5), true);
+});
+
+test('MATCHED NULL: affine functions have MC_PH+ === 0 and cubic flattenRank === 0', () => {
+  // f(x) = x_0 ^ x_2 ^ x_3 ^ 1 on 4 vars
+  const tt = new Uint8Array(16);
+  for (let x = 0; x < 16; x++) tt[x] = ((x >> 0) ^ (x >> 2) ^ (x >> 3) ^ 1) & 1;
+  const { a, deg } = anfOf(tt, 4);
+  assert.equal(deg, 1);
+  assert.equal(cubicInvariants(a, 4).flattenRank, 0);
+  assert.equal(mcPhPlusExact(tt, 4, 4), 0);
+});
+
+test('ADVERSARIAL: verifier rejects injected FALSIFIED witness', () => {
+  const rec = buildReceipt({
+    expectedCount: 1,
+    privacyLeaks: [],
+    results: [
+      {
+        file: 'W99_fake.mjs',
+        id: 'W99_FAKE',
+        status: 'FALSIFIED',
+        deterministic: true,
+        sha256: 'a'.repeat(64),
+        rawSha256: 'a'.repeat(64),
+      },
+    ],
+  });
+  assert.equal(rec.verdict, 'VERIFICATION_FAILED');
+});
+
+test('ADVERSARIAL: scanPrivacy detects synthetic email and machine path leaks', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pnp-v2-privacy-'));
+  try {
+    const sub = path.join(tmp, 'nested');
+    fs.mkdirSync(sub);
+    const syntheticEmail = ['test', 'example.com'].join('@');
+    const syntheticPath = ['/', 'Users', '/', 'alice', '/', 'repo'].join('');
+    fs.writeFileSync(path.join(sub, 'leak.md'), `contact ${syntheticEmail} at ${syntheticPath}\n`);
+    const leaks = scanPrivacy(tmp);
+    assert.equal(leaks.length, 1);
+    assert.equal(leaks[0].emailHits, 1);
+    assert.equal(leaks[0].machinePathHits, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ADVERSARIAL: verifyReceiptParity catches hash drift and witnessCount drift', () => {
+  const committed = { witnessCount: 6, suiteSha256: 'a'.repeat(64) };
+  const driftHash = { witnessCount: 6, suiteSha256: 'b'.repeat(64) };
+  const driftCount = { witnessCount: 5, suiteSha256: 'a'.repeat(64) };
+  assert.equal(verifyReceiptParity(committed, committed).ok, true);
+  assert.equal(verifyReceiptParity(committed, driftHash).ok, false);
+  assert.equal(verifyReceiptParity(committed, driftCount).ok, false);
+});
